@@ -1,0 +1,64 @@
+{
+  "name": "주봉_볼린저_RSI_역추세",
+  "stock": {
+    "code": "005930",
+    "name": "삼성전자"
+  },
+  "period": {
+    "start": "2023-01-01",
+    "end": "2026-03-14"
+  },
+  "buy_mode": "signal",
+  "signal_buy_qty": 10,
+  "buy_signal": {
+    "conditions": [ 
+      {
+        "type": "compare",
+        "min_consec": 1,
+        "col_a": "Close",
+        "op": "<=",
+        "use_constant": false,
+        "col_b": "bollinger20_lower"
+      },
+      {
+        "type": "compare",
+        "min_consec": 1,
+        "col_a": "rsi14",
+        "op": "<=",
+        "use_constant": true,
+        "constant_value": 30.0
+      }
+    ],
+    "logic": "AND",
+    "consecutive": 1
+  },
+  "sell_signal": {
+    "conditions": [
+      {
+        "type": "compare",
+        "min_consec": 1,
+        "col_a": "Close",
+        "op": ">=",
+        "use_constant": false,
+        "col_b": "bollinger20_mid"
+      },
+      {
+        "type": "holding_days",
+        "min_consec": 1,
+        "threshold_days": 14
+      }
+    ],
+    "logic": "OR",
+    "consecutive": 1
+  },
+  "sell_mode": "pct",
+  "sell_qty": 1,
+  "sell_pct": 1.0,
+  "dca_freq": "weekly",
+  "dca_use_amount": false,
+  "dca_qty": 1,
+  "dca_amount": 500000,
+  "initial_cash": 10000000,
+  "use_sell_signal": true,
+  "saved_at": "2026-03-14T21:45:00"
+}

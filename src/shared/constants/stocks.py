@@ -1,0 +1,36 @@
+"""
+Major KOSPI stock list shared across the app.
+"""
+
+MAJOR_KOSPI_STOCKS = [
+    {'Code': '005930', 'Name': '삼성전자', 'Sector': 'Semiconductor'},
+    {'Code': '000660', 'Name': 'SK하이닉스', 'Sector': 'Semiconductor'},
+    {'Code': '005935', 'Name': '삼성전자우', 'Sector': 'Semiconductor'},
+    {'Code': '373220', 'Name': 'LG에너지솔루션', 'Sector': 'Energy/Battery'},
+    {'Code': '006400', 'Name': '삼성SDI', 'Sector': 'Energy/Battery'},
+    {'Code': '051910', 'Name': 'LG화학', 'Sector': 'Energy/Battery'},
+    {'Code': '003670', 'Name': '포스코퓨처엠', 'Sector': 'Energy/Battery'},
+    {'Code': '207940', 'Name': '삼성바이오로직스', 'Sector': 'Bio/Healthcare'},
+    {'Code': '068270', 'Name': '셀트리온', 'Sector': 'Bio/Healthcare'},
+    {'Code': '005380', 'Name': '현대차', 'Sector': 'Automotive'},
+    {'Code': '000270', 'Name': '기아', 'Sector': 'Automotive'},
+    {'Code': '012330', 'Name': '현대모비스', 'Sector': 'Automotive'},
+    {'Code': '032830', 'Name': '삼성생명', 'Sector': 'Finance'},
+    {'Code': '000810', 'Name': '삼성화재', 'Sector': 'Finance'},
+    {'Code': '086790', 'Name': '하나금융지주', 'Sector': 'Finance'},
+    {'Code': '138040', 'Name': '메리츠금융지주', 'Sector': 'Finance'},
+    {'Code': '035420', 'Name': 'NAVER', 'Sector': 'Platform/Tech'},
+    {'Code': '035720', 'Name': '카카오', 'Sector': 'Platform/Tech'},
+    {'Code': '018260', 'Name': '삼성에스디에스', 'Sector': 'Platform/Tech'},
+    {'Code': '066570', 'Name': 'LG전자', 'Sector': 'IT/Hardware'},
+    {'Code': '005490', 'Name': 'POSCO홀딩스', 'Sector': 'Materials/Steel'},
+    {'Code': '010130', 'Name': '고려아연', 'Sector': 'Materials/Steel'},
+    {'Code': '000720', 'Name': '현대건설', 'Sector': 'Construction'},
+    {'Code': '011200', 'Name': 'HMM', 'Sector': 'Logistics/Trading'},
+    {'Code': '047050', 'Name': '포스코인터내셔널', 'Sector': 'Logistics/Trading'},
+    {'Code': '015760', 'Name': '한국전력', 'Sector': 'Utilities'},
+    {'Code': '033780', 'Name': 'KT&G', 'Sector': 'Consumer/Others'},
+    {'Code': '003550', 'Name': 'LG', 'Sector': 'Consumer/Others'},
+    {'Code': '034730', 'Name': 'SK', 'Sector': 'Consumer/Others'},
+    {'Code': '028260', 'Name': '삼성물산', 'Sector': 'Consumer/Others'},
+]

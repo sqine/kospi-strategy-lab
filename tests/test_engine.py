@@ -1,0 +1,124 @@
+"""Behaviour tests for src/entities/strategy/engine.py (run: python -m pytest tests)."""
+import numpy as np
+import pandas as pd
+import pytest
+
+from src.entities.strategy.engine import backtest, backtest_kwargs_from_strategy
+
+DAYS = pd.bdate_range("2024-01-01", periods=10)
+
+
+def frame(close, open_=None):
+    close = np.asarray(close, dtype=float)
+    open_ = close if open_ is None else np.asarray(open_, dtype=float)
+    return pd.DataFrame({"Open": open_, "High": np.maximum(open_, close), "Low": np.minimum(open_, close),
+                         "Close": close, "Volume": 1000, "flag_buy": 0, "flag_sell": 0},
+                        index=DAYS[:len(close)])
+
+
+def rule(col):
+    return {"logic": "AND", "conditions": [
+        {"type": "compare", "col_a": col, "op": ">=", "use_constant": True, "constant_value": 1}]}
+
+
+def test_costs_on_one_round_trip_close_execution():
+    df = frame([100] * 5)
+    df.loc[DAYS[1], "flag_buy"] = 1
+    df.loc[DAYS[3], "flag_sell"] = 1
+    r = backtest(df, rule("flag_buy"), rule("flag_sell"), initial_cash=10_000, signal_buy_qty=10,
+                 sell_mode="pct", sell_pct=1.0, commission_rate=0.001, sell_tax_rate=0.002, execution="close")
+    # buy 1000 + fee 1; sell 1000 - fee 1 - tax 2
+    assert r["metrics"]["final_value"] == pytest.approx(10_000 - 4)
+    assert r["metrics"]["total_fees"] == 2 and r["metrics"]["total_taxes"] == 2
+    assert r["metrics"]["win_rate"] == 0.0          # flat price, costs make it a loss
+    assert r["trade_returns"][0] < 0
+
+
+def test_next_open_fills_at_following_open():
+    df = frame(close=[100, 100, 100, 120, 120], open_=[100, 100, 110, 115, 120])
+    df.loc[DAYS[1], "flag_buy"] = 1                 # signal on day 1 close
+    r = backtest(df, rule("flag_buy"), None, initial_cash=10_000, signal_buy_qty=1,
+                 commission_rate=0, sell_tax_rate=0, execution="next_open")
+    first = r["trades"].iloc[0]
+    assert first.name == DAYS[2] and first["price"] == 110
+
+
+def test_buys_limited_by_cash():
+    df = frame([100] * 6)
+    df["flag_buy"] = 1
+    r = backtest(df, rule("flag_buy"), None, initial_cash=250, signal_buy_qty=1,
+                 commission_rate=0.001, sell_tax_rate=0, execution="close")
+    pv = r["portfolio_value"]
+    assert (pv["cash"] >= 0).all()
+    assert pv["holdings"].max() == 2                # 250 cash buys only two 100-shares (+fees)
+
+
+def test_win_rate_uses_average_cost():
+    # buy at 100, 60 (avg 80), sell at 70 -> a loss even though 70 > last buy (60)
+    df = frame([100, 60, 70, 70])
+    df.loc[DAYS[0], "flag_buy"] = 1
+    df.loc[DAYS[1], "flag_buy"] = 1
+    df.loc[DAYS[2], "flag_sell"] = 1
+    r = backtest(df, rule("flag_buy"), rule("flag_sell"), initial_cash=10_000, signal_buy_qty=1,
+                 sell_mode="pct", sell_pct=1.0, commission_rate=0, sell_tax_rate=0, execution="close")
+    assert r["metrics"]["n_exits"] == 1
+    assert r["metrics"]["win_rate"] == 0.0
+    assert r["trade_returns"][0] == pytest.approx(70 / 80 * 100 - 100)
+
+
+def test_holding_days_sell_rule_fires():
+    df = frame([100] * 10)
+    df.loc[DAYS[0], "flag_buy"] = 1
+    sell = {"logic": "OR", "conditions": [{"type": "holding_days", "threshold_days": 7}]}
+    r = backtest(df, rule("flag_buy"), sell, initial_cash=10_000, signal_buy_qty=1,
+                 sell_mode="pct", sell_pct=1.0, commission_rate=0, sell_tax_rate=0, execution="close")
+    sells = r["trades"][r["trades"]["action"] == "SELL"]
+    assert len(sells) == 1
+    assert (sells.index[0] - DAYS[0]).days >= 7
+
+
+def test_avg_cost_rule_with_cross_condition_in_same_group():
+    # dynamic rule (avg_cost_basis) mixed with a cross rule must still see history
+    close = [100, 100, 90, 110, 120, 120]
+    df = frame(close)
+    df["ma"] = 105.0
+    df.loc[DAYS[0], "flag_buy"] = 1
+    sell = {"logic": "AND", "conditions": [
+        {"type": "price_cross_above", "col_a": "Close", "col_b": "ma"},
+        {"type": "compare", "col_a": "Close", "op": ">", "col_b": "avg_cost_basis"},
+    ]}
+    r = backtest(df, rule("flag_buy"), sell, initial_cash=10_000, signal_buy_qty=1,
+                 sell_mode="pct", sell_pct=1.0, commission_rate=0, sell_tax_rate=0, execution="close")
+    sells = r["trades"][r["trades"]["action"] == "SELL"]
+    assert list(sells.index) == [DAYS[3]]
+
+
+def test_dca_by_amount_monthly():
+    idx = pd.bdate_range("2024-01-01", "2024-04-30")
+    df = pd.DataFrame({"Open": 100.0, "High": 100.0, "Low": 100.0, "Close": 100.0, "Volume": 1}, index=idx)
+    kw = backtest_kwargs_from_strategy({"buy_mode": "dca", "dca_freq": "monthly",
+                                        "dca_use_amount": True, "dca_amount": 350},
+                                       initial_cash=10_000, commission_rate=0, sell_tax_rate=0)
+    r = backtest(df, None, None, **kw)
+    buys = r["trades"][r["trades"]["action"] == "BUY(DCA)"]
+    assert len(buys) == 4 and (buys["qty"] == 3).all()
+
+
+def test_short_round_trip():
+    df = frame([100, 100, 80, 80])
+    df.loc[DAYS[0], "flag_sell"] = 1
+    df.loc[DAYS[2], "flag_buy"] = 1
+    r = backtest(df, rule("flag_buy"), rule("flag_sell"), initial_cash=1_000, signal_buy_qty=1,
+                 sell_mode="fixed", sell_qty=1, allow_short=True, commission_rate=0,
+                 sell_tax_rate=0, execution="close")
+    assert r["metrics"]["final_value"] == pytest.approx(1_020)
+    assert r["metrics"]["win_rate"] == 100.0
+
+
+def test_forced_exit_pays_costs():
+    df = frame([100, 100, 100])
+    df.loc[DAYS[0], "flag_buy"] = 1
+    r = backtest(df, rule("flag_buy"), None, initial_cash=1_000, signal_buy_qty=1,
+                 commission_rate=0.01, sell_tax_rate=0.01, execution="close")
+    assert r["trades"].iloc[-1]["action"] == "SELL(FORCED)"
+    assert r["metrics"]["final_value"] == pytest.approx(1_000 - 1 - 1 - 1)

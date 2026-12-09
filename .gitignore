@@ -1,0 +1,24 @@
+# Secrets and local tokens
+.env
+.kis_token_cache.json
+
+# Local tool settings
+.claude/
+.vscode/
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+
+# Collected market data (rebuild with the collectors in src/data_pipeline)
+data/*
+!data/config/
+data/config/chart_settings.json
+data/config/watchlists.json
+src/data/
+
+# Generated outputs (the example backtest is kept)
+reports/

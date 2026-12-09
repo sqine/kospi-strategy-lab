@@ -1,0 +1,114 @@
+{
+    "active_indicators": [
+        {
+            "id": "USD_KRW",
+            "name": "USD/KRW (환율)",
+            "symbol": "USDKRW=X",
+            "source": "yfinance"
+        },
+        {
+            "id": "KOSPI",
+            "name": "KOSPI 지수",
+            "symbol": "^KS11",
+            "source": "yfinance"
+        },
+        {
+            "id": "KOSDAQ",
+            "name": "KOSDAQ 지수",
+            "symbol": "^KQ11",
+            "source": "yfinance"
+        },
+        {
+            "id": "US_Unemployment",
+            "name": "US Unemployment",
+            "symbol": "UNRATE",
+            "source": "fred"
+        },
+        {
+            "id": "KR_Unemployment",
+            "name": "KR Unemployment",
+            "symbol": "LRUNTTTTKRM156S",
+            "source": "fred"
+        },
+        {
+            "id": "NASDAQ",
+            "name": "NASDAQ Composite",
+            "symbol": "^IXIC",
+            "source": "yfinance"
+        },
+        {
+            "id": "Gold",
+            "name": "Gold Futures",
+            "symbol": "GC=F",
+            "source": "yfinance"
+        },
+        {
+            "id": "US_CPI",
+            "name": "US Consumer Price Index (CPI)",
+            "symbol": "CPIAUCSL",
+            "source": "fred"
+        },
+        {
+            "id": "SNP500",
+            "name": "S&P 500",
+            "symbol": "^GSPC",
+            "source": "yfinance"
+        },
+        {
+            "id": "WTI_Oil",
+            "name": "WTI Crude Oil",
+            "symbol": "CL=F",
+            "source": "yfinance"
+        }
+    ],
+    "library": [
+        {
+            "id": "SNP500",
+            "name": "S&P 500",
+            "symbol": "^GSPC",
+            "source": "yfinance"
+        },
+        {
+            "id": "NASDAQ",
+            "name": "NASDAQ Composite",
+            "symbol": "^IXIC",
+            "source": "yfinance"
+        },
+        {
+            "id": "Fed_Funds_Rate",
+            "name": "US Fed Funds Rate",
+            "symbol": "FEDFUNDS",
+            "source": "fred"
+        },
+        {
+            "id": "US_10Y_Yield",
+            "name": "US 10Y Treasury Yield",
+            "symbol": "DGS10",
+            "source": "fred"
+        },
+        {
+            "id": "US_CPI",
+            "name": "US Consumer Price Index (CPI)",
+            "symbol": "CPIAUCSL",
+            "source": "fred"
+        },
+        {
+            "id": "Gold",
+            "name": "Gold Futures",
+            "symbol": "GC=F",
+            "source": "yfinance"
+        },
+        {
+            "id": "WTI_Oil",
+            "name": "WTI Crude Oil",
+            "symbol": "CL=F",
+            "source": "yfinance"
+        },
+        {
+            "id": "KR_Interest_Rate",
+            "name": "KR Interest Rate",
+            "symbol": "INTREWRTTRKRM156N",
+            "source": "fred"
+        }
+    ]
+}

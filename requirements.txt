@@ -1,0 +1,16 @@
+streamlit>=1.40
+pandas>=2.0
+numpy
+plotly
+pyarrow
+requests
+python-dotenv
+tqdm
+yfinance
+finance-datareader
+pandas-datareader
+statsmodels
+scikit-learn
+arch
+google-generativeai
+pytest

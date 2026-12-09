@@ -1,0 +1,57 @@
+{
+  "name": "1주차: 과매도 종목 매수",
+  "buy_mode": "compare",
+  "buy_signal": {
+    "conditions": [
+      {
+        "type": "compare",
+        "min_consec": 1,
+        "col_a": "stochastic(9)",
+        "op": "<=",
+        "use_constant": false,
+        "col_b": ""
+      },
+      {
+        "type": "compare",
+        "min_consec": 1,
+        "col_a": "rsi(9)",
+        "op": "<=",
+        "use_constant": true,
+        "constant_value": 30.0
+      }
+    ],
+    "logic": "AND",
+    "consecutive": 1
+  },
+  "sell_signal": {
+    "conditions": [
+      {
+        "min_consec": 1,
+        "type": "compare",
+        "col_a": "Close",
+        "op": ">",
+        "use_constant": false,
+        "col_b": "ma20_q3",
+        "gate_rules": []
+      }
+    ],
+    "logic": "AND",
+    "consecutive": 1,
+    "gate": null
+  },
+  "initial_cash": 10000000,
+  "signal_buy_qty": 1,
+  "sell_mode": "pct",
+  "sell_qty": 1,
+  "allow_short": false,
+  "sell_pct": 0.34,
+  "stock": {
+    "code": "005930",
+    "name": "삼성전자"
+  },
+  "period": {
+    "start": "2025-07-06",
+    "end": "2026-03-13"
+  },
+  "saved_at": "2026-03-15T15:09:02.732956"
+}

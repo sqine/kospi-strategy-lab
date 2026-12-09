@@ -1,0 +1,9 @@
+[
+    {
+        "id": "RSI_14",
+        "label": "RSI (14)",
+        "min": 0.0,
+        "max": 30.0,
+        "active": true
+    }
+]

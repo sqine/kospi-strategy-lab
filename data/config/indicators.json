@@ -1,0 +1,162 @@
+[
+    {
+        "id": "ma5",
+        "name": "MA(5)",
+        "type": "MA",
+        "period": 5,
+        "category": "Trend",
+        "color": "#FF8C00"
+    },
+    {
+        "id": "ma20",
+        "name": "MA(20)",
+        "type": "MA",
+        "period": 20,
+        "category": "Trend",
+        "color": "#9B59B6"
+    },
+    {
+        "id": "ma60",
+        "name": "MA(60)",
+        "type": "MA",
+        "period": 60,
+        "category": "Trend",
+        "color": "#2980B9"
+    },
+    {
+        "id": "ma120",
+        "name": "MA(120)",
+        "type": "MA",
+        "period": 120,
+        "category": "Trend",
+        "color": "#27AE60"
+    },
+    {
+        "id": "ema12",
+        "name": "EMA(12)",
+        "type": "EMA",
+        "period": 12,
+        "category": "Trend",
+        "color": "#E67E22"
+    },
+    {
+        "id": "ema26",
+        "name": "EMA(26)",
+        "type": "EMA",
+        "period": 26,
+        "category": "Trend",
+        "color": "#E74C3C"
+    },
+    {
+        "id": "bollinger20",
+        "name": "Bollinger(20)",
+        "type": "Bollinger",
+        "period": 20,
+        "category": "Volatility",
+        "color": "#1ABC9C"
+    },
+    {
+        "id": "atr14",
+        "name": "ATR(14)",
+        "type": "ATR",
+        "period": 14,
+        "category": "Volatility",
+        "color": "#E74C3C"
+    },
+    {
+        "id": "macd_20_macd",
+        "name": "MACD",
+        "type": "MACD",
+        "period": 20,
+        "category": "Trend",
+        "color": "#000000"
+    },
+    {
+        "id": "rsi14",
+        "name": "RSI(14)",
+        "type": "RSI",
+        "period": 14,
+        "category": "Momentum",
+        "color": "#27AE60"
+    },
+    {
+        "id": "stochastic14",
+        "name": "Stochastic(14)",
+        "type": "Stochastic",
+        "period": 14,
+        "category": "Momentum",
+        "color": "#8E44AD"
+    },
+    {
+        "id": "cci20",
+        "name": "CCI(20)",
+        "type": "CCI",
+        "period": 20,
+        "category": "Momentum",
+        "color": "#D35400"
+    },
+    {
+        "id": "obv20",
+        "name": "OBV",
+        "type": "OBV",
+        "period": 20,
+        "category": "SupplyDemand",
+        "color": "#2C3E50"
+    },
+    {
+        "id": "mfi14",
+        "name": "MFI(14)",
+        "type": "MFI",
+        "period": 14,
+        "category": "SupplyDemand",
+        "color": "#16A085"
+    },
+    {
+        "id": "sar_20_parabolic_sar",
+        "name": "Parabolic SAR",
+        "type": "SAR",
+        "period": 20,
+        "category": "Trend",
+        "color": "#000000"
+    },
+    {
+        "id": "vol_ma20",
+        "name": "Volume MA(20)",
+        "type": "VOL_MA",
+        "period": 20,
+        "category": "SupplyDemand",
+        "color": "#7F8C8D"
+    },
+    {
+        "id": "vol_roc10",
+        "name": "Volume ROC(10)",
+        "type": "VOL_ROC",
+        "period": 10,
+        "category": "SupplyDemand",
+        "color": "#16A085"
+    },
+    {
+        "id": "inv_qty",
+        "name": "Investor Net Buy",
+        "type": "INVESTOR",
+        "period": 1,
+        "category": "SupplyDemand",
+        "color": "#2980B9"
+    },
+    {
+        "id": "rsi(9)",
+        "name": "RSI(9)",
+        "type": "RSI",
+        "period": 9,
+        "category": "Momentum",
+        "color": "#000000"
+    },
+    {
+        "id": "stochastic(9)",
+        "name": "Stochastic(9)",
+        "type": "Stochastic",
+        "period": 9,
+        "category": "Momentum",
+        "color": "#000000"
+    }
+]
