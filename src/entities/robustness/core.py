@@ -90,11 +90,12 @@ def bootstrap_ci(strategy_equity: pd.Series, bench_equity: Optional[pd.Series] =
     idx = _stationary_indices(n, n_boot, block, rng)
     lo_q, hi_q = (1 - level) / 2 * 100, (1 + level) / 2 * 100
 
-    rows = []
+    rows, kept = [], {}
 
     def add(name, point, samples):
         lo, hi = np.percentile(samples, [lo_q, hi_q])
         rows.append({"metric": name, "estimate": point, "low": float(lo), "high": float(hi)})
+        kept[name] = np.asarray(samples, dtype=float)
 
     def ann(m):    # rows = resamples
         growth = np.prod(1 + m, axis=1)
@@ -117,7 +118,7 @@ def bootstrap_ci(strategy_equity: pd.Series, bench_equity: Optional[pd.Series] =
         b = data["bench"]
         add("excess_annual_return", _ann_return(s) - _ann_return(b), ann(sb) - ann(b[idx]))
     out = pd.DataFrame(rows)
-    out.attrs.update({"level": level, "n_boot": n_boot, "block": block, "days": n})
+    out.attrs.update({"level": level, "n_boot": n_boot, "block": block, "days": n, "samples": kept})
     return out
 
 

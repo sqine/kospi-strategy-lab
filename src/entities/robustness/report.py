@@ -106,7 +106,10 @@ def run_report(df: pd.DataFrame, strategy: Dict[str, Any], kwargs: Dict[str, Any
         text = (f"일별 수익률을 20일 안팎의 블록으로 {n_boot}번 다시 뽑아 만든 {ci_level * 100:.0f}% 구간입니다. "
                 f"초과 연수익률은 {_pct(ex['low'])} ~ {_pct(ex['high'])}입니다. {verdict}")
         report["sections"].append({"key": "ci", "title": "2. 신뢰구간", "text": text, "table": ci_t,
-                                   "formats": {"추정치": "metric", "하한": "metric", "상한": "metric"}})
+                                   "formats": {"추정치": "metric", "하한": "metric", "상한": "metric"},
+                                   "data": {"samples": ci.attrs["samples"].get("excess_annual_return"),
+                                            "estimate": float(ex["estimate"]), "low": float(ex["low"]),
+                                            "high": float(ex["high"]), "level": ci_level}})
     except ValueError as e:
         report["sections"].append({"key": "ci", "title": "2. 신뢰구간", "text": str(e)})
 
@@ -127,7 +130,7 @@ def run_report(df: pd.DataFrame, strategy: Dict[str, Any], kwargs: Dict[str, Any
                     "한 국면에서만 성과가 나면 그 국면이 다시 올 때만 유효한 전략입니다.")
             report["sections"].append({"key": "regime", "title": "3. 시장 국면별 성과", "text": text, "table": reg_t,
                                        "formats": {"비중": "pct0", "전략 연수익률": "pct", "같은 비중 연수익률": "pct",
-                                                   "차이": "pct"}})
+                                                   "차이": "pct"}, "data": reg})
     else:
         report["sections"].append({"key": "regime", "title": "3. 시장 국면별 성과",
                                    "text": "KOSPI 지수 데이터(data/macro/KOSPI.parquet)가 없어 생략했습니다."})
@@ -170,7 +173,8 @@ def run_report(df: pd.DataFrame, strategy: Dict[str, Any], kwargs: Dict[str, Any
                 f"{s['mean_is_sharpe']:.2f}가 검증 구간에서 {s['mean_oos_sharpe']:.2f}로 {gap:.2f} 낮아졌습니다"
                 f"{' (과최적화 신호)' if gap > 0.3 else ''}. 검증 구간만 이어 붙인 연수익률은 {_pct(s['oos_annual_return'])}, "
                 f"원래 값을 그대로 쓴 경우는 {_pct(s['base_oos_annual_return'])}입니다.")
-        report["sections"].append({"key": "walk_forward", "title": "5. 워크포워드 검증", "text": text, "table": folds_t})
+        report["sections"].append({"key": "walk_forward", "title": "5. 워크포워드 검증", "text": text, "table": folds_t,
+                                   "data": f})
     except ValueError as e:
         report["sections"].append({"key": "walk_forward", "title": "5. 워크포워드 검증", "text": str(e)})
 

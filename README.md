@@ -316,7 +316,7 @@ What the simulation can and cannot tell you: it tests whether a rule's result su
 
 ## Robustness report
 
-The **강건성 보고서** page checks one strategy on one stock in five ways and writes the findings as short sentences and tables. The same report can be downloaded as Markdown.
+The **강건성 보고서** page checks one strategy on one stock in five ways. Each section has a short explanation, one chart and one table. The report can be downloaded as a standalone HTML file (with the charts) or as Markdown (text and tables).
 
 | Section | What it answers |
 |---|---|
@@ -326,11 +326,27 @@ The **강건성 보고서** page checks one strategy on one stock in five ways a
 | 4. Parameter sensitivity | Every numeric threshold (RSI level, holding days, consecutive days…) is moved one at a time by ±10–20% (small integers by ±1–2). Large swings mean the current value is likely a lucky spot. |
 | 5. Walk-forward | On a rolling training window (default 504 days), pick the best threshold combination by Sharpe, then run it on the next window (default 126 days). The gap between training and test Sharpe measures overfitting. The test windows are also compared with the original thresholds. |
 
-Example: 예시3 (Bollinger + RSI) on Samsung, 2016–2026:
+Example: 예시3 (Bollinger + RSI) on Samsung, 2016–2026, default costs, next-open fills:
 
-- It returned +0.8% a year against +1.2% for the same-exposure benchmark. The 90% interval for the excess return is −2.5% to +1.9%, so the signals add nothing measurable.
-- It did better than the benchmark only in falling, high-volatility markets.
+- It returned +0.8% a year against +1.3% for the same-exposure benchmark (5% average exposure). The 90% interval for the excess return is −2.6% to +1.9%, so the signals add nothing measurable.
+- It did better than the benchmark only in falling, high-volatility markets (+2.0%p) and worse in rising, high-volatility ones (−3.0%p).
 - Walk-forward Sharpe dropped from 0.65 in training to 0.42 in testing.
+
+Growth of 100 on a log scale (strategy, same-exposure benchmark, full buy & hold) with drawdowns below:
+
+![Summary: equity and drawdown](docs/images/robustness_summary.png)
+
+Bootstrap distribution of the excess return. The shaded band is the 90% interval; it contains 0:
+
+![Confidence interval](docs/images/robustness_ci.png)
+
+Annual return in each market regime, with the share of days in each:
+
+![Market regimes](docs/images/robustness_regime.png)
+
+Training vs test Sharpe for each walk-forward window:
+
+![Walk-forward](docs/images/robustness_walk_forward.png)
 
 ## Known limitations
 

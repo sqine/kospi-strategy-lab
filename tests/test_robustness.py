@@ -114,6 +114,16 @@ def test_full_report_and_markdown(frame):
     assert md.startswith("# 강건성 보고서: 테스트 · TEST") and "## 5. 워크포워드 검증" in md
     assert not any(ch in md for ch in "📊🏆⚠️✅🟢🔴")          # report style: no icons
 
+    from src.entities.robustness.charts import equity_chart, report_html, section_chart
+    assert len(equity_chart(rep["equity"]).data) == 5          # 3 growth lines + 2 drawdowns
+    figs = {s["key"]: section_chart(s) for s in rep["sections"][1:]}
+    assert all(f is not None for f in figs.values())
+    assert len(figs["ci"].data[0].x) == 200                     # one value per resample
+    assert [t.name for t in figs["regime"].data] == ["전략", "같은 비중 보유"]
+    html = report_html(rep)
+    assert html.count("plotly-") >= 5 and html.count("cdn.plot.ly") == 1
+    assert not any(ch in html for ch in "📊🏆⚠️✅🟢🔴")
+
 
 def test_benchmark_includes_dividends():
     close = pd.Series([100.0, 100.0, 100.0], index=IDX[:3])

@@ -1,16 +1,16 @@
 """
 Robustness report page: one strategy on one stock, checked against a same-exposure
 benchmark, bootstrap intervals, market regimes, parameter sensitivity and walk-forward.
-Plain report layout: headings, short text, tables.
+Plain report layout: headings, short text, one chart and one table per section.
 """
 
 from datetime import timedelta
 
 import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 
 from src.data_pipeline.loader import load_macro_data, load_ohlcv, get_macro_col
+from src.entities.robustness.charts import equity_chart, report_html, section_chart
 from src.entities.robustness.report import formatted_table, run_report, to_markdown
 from src.entities.strategy.engine import (
     DEFAULT_COMMISSION_RATE, DEFAULT_SELL_TAX_RATE, backtest_kwargs_from_strategy, prepare_strategy_data,
@@ -53,18 +53,6 @@ def _sidebar():
         level = st.selectbox("신뢰구간", [0.90, 0.95, 0.80], key="rb_level", format_func=lambda x: f"{x * 100:.0f}%")
     return dict(strategy=strat, stock=stock, start=start, end=end, cash=cash, execution=execution, fee=fee, tax=tax,
                 cash_rate=cash_rate, train=int(train), test=int(test), level=float(level))
-
-
-def _equity_chart(equity: pd.DataFrame) -> go.Figure:
-    fig = go.Figure()
-    styles = [dict(color="#1f4e79", width=2), dict(color="#7f7f7f", width=1.5, dash="dash"),
-              dict(color="#bfbfbf", width=1.2)]
-    base = equity.iloc[0]
-    for col, style in zip(equity.columns, styles):
-        fig.add_trace(go.Scatter(x=equity.index, y=equity[col] / base[col] * 100, name=col, line=style))
-    fig.update_layout(template="plotly_white", height=360, margin=dict(l=10, r=10, t=10, b=10),
-                      yaxis_title="시작 = 100", legend=dict(orientation="h", y=1.08, x=0), hovermode="x unified")
-    return fig
 
 
 def render_robustness_page():
@@ -110,10 +98,11 @@ def render_robustness_page():
     for i, sec in enumerate(rep["sections"]):
         st.markdown(f"#### {sec['title']}")
         st.write(sec["text"])
+        fig = equity_chart(rep["equity"]) if sec["key"] == "summary" else section_chart(sec)
+        if fig is not None:
+            st.plotly_chart(fig, use_container_width=True, config={"displaylogo": False}, key=f"rb_fig_{i}")
         if "table" in sec:
             st.dataframe(formatted_table(sec), hide_index=True, use_container_width=True)
-        if sec["key"] == "summary":
-            st.plotly_chart(_equity_chart(rep["equity"]), use_container_width=True)
         if sec["key"] == "sensitivity" and "detail" in sec:
             with st.expander("민감도 전체 결과"):
                 d = sec["detail"].rename(columns={"parameter": "파라미터", "value": "값", "total_return": "총수익률(%)",
@@ -124,5 +113,8 @@ def render_robustness_page():
     st.markdown("#### 참고")
     for n in rep["notes"]:
         st.write(f"- {n}")
-    st.download_button("보고서 내려받기 (Markdown)", to_markdown(rep).encode("utf-8"),
+    c1, c2, _ = st.columns([1, 1, 2])
+    c1.download_button("HTML로 내려받기 (차트 포함)", report_html(rep).encode("utf-8"),
+                       file_name="robustness_report.html", mime="text/html")
+    c2.download_button("Markdown으로 내려받기", to_markdown(rep).encode("utf-8"),
                        file_name="robustness_report.md", mime="text/markdown")
