@@ -14,9 +14,10 @@ KOSPI Strategy Lab is a Streamlit app for building rule-based trading strategies
 4. [How the backtest works](#how-the-backtest-works)
 5. [Trading costs](#trading-costs)
 6. [Example result](#example-result)
-7. [Comparing strategies and scenarios](#comparing-strategies-and-scenarios)
-8. [Known limitations](#known-limitations)
-9. [Project structure](#project-structure)
+7. [Example strategies](#example-strategies)
+8. [Comparing strategies and scenarios](#comparing-strategies-and-scenarios)
+9. [Known limitations](#known-limitations)
+10. [Project structure](#project-structure)
 
 ## Features
 
@@ -222,6 +223,44 @@ python scripts/example_backtest.py   # writes results/example_backtest/
 
 Files: `results/example_backtest/metrics.json`, `trades.csv` (default run, with per-trade fee and tax), `equity.csv`, `equity.png`.
 
+## Example strategies
+
+Six ready-made strategies are in `data/config/strategies/ex*.json`. Load them in Strategy Builder (**저장된 전략 불러오기**) or run them all at once:
+
+```bash
+python scripts/run_example_strategies.py   # writes results/example_strategies/summary.csv
+```
+
+| File | Idea | Rules |
+|---|---|---|
+| `ex1_golden_cross` | Trend following | Buy 30 shares when MA5 crosses above MA20; sell all when it crosses below |
+| `ex2_trend_filtered_cross` | Trend following with a filter | Same as ex1, but buy only while Close > MA120 (a gate on the cross condition) |
+| `ex3_bollinger_rsi_reversion` | Mean reversion with a time stop | Buy 30 when Close ≤ lower Bollinger band and RSI(14) ≤ 35; sell all at the middle band or after 30 days |
+| `ex4_rsi_profit_only_exit` | Oversold entry, exit only in profit | Buy 30 after RSI(14) ≤ 30 for 2 days in a row; sell half when Close > average cost and RSI ≥ 60 |
+| `ex5_monthly_dca` | Baseline | Buy 500,000 KRW worth on the first trading day of every month; never sell |
+| `ex6_dca_plus_dip` | DCA plus dip buying | ex5 plus 10 extra shares whenever Close < lower Bollinger band |
+
+Results with the app defaults (next-day open, 0.015% commission, 0.20% sell tax), 10M KRW, 2023-01-02 – 2026-03-13:
+
+| Strategy | Samsung return | Samsung MDD | SK hynix return | SK hynix MDD | Avg. exposure (Samsung / SK hynix) |
+|---|---|---|---|---|---|
+| ex1 golden cross | +31.4% | −9.9% | +193.4% | −26.8% | 14% / 39% |
+| ex2 + MA120 filter | +33.6% | −9.7% | +113.1% | −38.6% | 12% / 31% |
+| ex3 Bollinger + RSI | +1.4% | −11.4% | +13.7% | −25.0% | 3% / 5% |
+| ex4 RSI, profit-only exit | +1.7% | −24.4% | +17.5% | −23.1% | 26% / 6% |
+| ex5 monthly DCA | +160.2% | −42.2% | +618.1% | −34.0% | 74% / 74% |
+| ex6 DCA + dips | +171.0% | −43.2% | +844.9% | −36.5% | 82% / 88% |
+| Buy & hold | +229.7% | −43.1% | +1107.8% | −36.6% | 100% / 100% |
+
+How to read this:
+
+- 2023–26 was a strong rally for both stocks, especially SK hynix, so being invested beat everything. Return mostly tracks exposure: none of the signal strategies beat buy & hold, and they were in cash most of the time. The lower drawdowns of ex1–ex4 come from that same low exposure.
+- The MA120 filter (ex2) helped on Samsung and hurt on SK hynix. One period and two stocks are not enough to say a filter works. Check it on other stocks and in Strategy Comparison's bear-market and simulated scenarios before trusting it.
+- ex5 runs out of cash after 20 months (20 × 500,000 KRW = the 10M budget), after which it simply holds.
+- Win rate is misleading on its own: ex4 shows 89–100% because it never sells at a loss, but it can sit through −24% drawdowns while waiting.
+
+The full table, including Sharpe, number of exits, win rate and costs, is in `results/example_strategies/summary.md`.
+
 ## Comparing strategies and scenarios
 
 **Strategy Comparison** runs every selected (strategy × stock × scenario) combination through the same engine.
@@ -257,6 +296,8 @@ Results show up as a summary table, metric heatmaps (strategy × scenario) and o
 | Strategy Builder chat context crashed on trade-log columns `type` / `quantity` | Uses `action` / `qty` |
 | Loading a saved strategy kept the sidebar's previous values (and a file with an old `buy_mode` such as `"compare"` could crash the page) | Sidebar is reset to the loaded strategy; old values are normalised |
 | Results chart crashed on plotly 6 (`titlefont` was removed) | Uses `title.font` |
+| The condition editor opened empty, so pressing 적용 on a loaded strategy wiped its rules | The editor lists the current rules; they are kept unless you add new ones or tick "현재 조건 모두 삭제" |
+| The chat grade could say "우수" for a run that was ~1% invested | Low exposure caps the grade at "보통" and says why |
 
 Tests: `python -m pytest` (`tests/test_engine.py`).
 

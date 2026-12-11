@@ -1,0 +1,33 @@
+{
+  "name": "예시1 골든크로스 추세추종",
+  "description": "MA5가 MA20을 상향 돌파하면 30주 매수, 하향 돌파하면 전량 매도.",
+  "buy_mode": "signal",
+  "buy_signal": {
+    "logic": "AND",
+    "conditions": [
+      {
+        "type": "price_cross_above",
+        "col_a": "ma5",
+        "col_b": "ma20"
+      }
+    ]
+  },
+  "sell_signal": {
+    "logic": "AND",
+    "conditions": [
+      {
+        "type": "price_cross_below",
+        "col_a": "ma5",
+        "col_b": "ma20"
+      }
+    ]
+  },
+  "signal_buy_qty": 30,
+  "sell_mode": "pct",
+  "sell_qty": 1,
+  "sell_pct": 1.0,
+  "allow_short": false,
+  "execution": "next_open",
+  "commission_rate": 0.00015,
+  "sell_tax_rate": 0.002
+}

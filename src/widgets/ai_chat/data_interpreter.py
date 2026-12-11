@@ -296,7 +296,11 @@ def interpret_strategy(
     if win_rate > 55:
         score += 1
 
-    if score >= 6:
+    exposure_pct = metrics.get("exposure_pct")
+    if exposure_pct is not None and exposure_pct < 20 and score >= 4:
+        # 거의 현금으로만 있던 결과는 샤프·MDD가 좋아 보여도 근거가 약하다
+        grade = "🟡 **보통** — 지표는 양호하지만 평균 투자 비중이 낮아 판단 근거가 약함"
+    elif score >= 6:
         grade = "🟢 **우수** — 수익성과 안정성이 모두 양호"
     elif score >= 4:
         grade = "🟡 **보통** — 일부 지표에서 개선 여지 있음"

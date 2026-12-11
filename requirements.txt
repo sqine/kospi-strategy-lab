@@ -14,3 +14,4 @@ scikit-learn
 arch
 google-generativeai
 pytest
+tabulate

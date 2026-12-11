@@ -1,0 +1,44 @@
+{
+  "name": "예시4 RSI 과매도 매수 + 수익 구간에서만 청산",
+  "description": "RSI(14) ≤ 30이 2일 연속이면 30주 매수. 평균 단가보다 높고 RSI ≥ 60일 때만 절반씩 매도.",
+  "buy_mode": "signal",
+  "buy_signal": {
+    "logic": "AND",
+    "conditions": [
+      {
+        "type": "compare",
+        "col_a": "rsi14",
+        "op": "<=",
+        "use_constant": true,
+        "constant_value": 30,
+        "min_consec": 2
+      }
+    ]
+  },
+  "sell_signal": {
+    "logic": "AND",
+    "conditions": [
+      {
+        "type": "compare",
+        "col_a": "Close",
+        "op": ">",
+        "col_b": "avg_cost_basis"
+      },
+      {
+        "type": "compare",
+        "col_a": "rsi14",
+        "op": ">=",
+        "use_constant": true,
+        "constant_value": 60
+      }
+    ]
+  },
+  "signal_buy_qty": 30,
+  "sell_mode": "pct",
+  "sell_qty": 1,
+  "sell_pct": 0.5,
+  "allow_short": false,
+  "execution": "next_open",
+  "commission_rate": 0.00015,
+  "sell_tax_rate": 0.002
+}

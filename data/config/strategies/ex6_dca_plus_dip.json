@@ -1,0 +1,29 @@
+{
+  "name": "예시6 적립식 + 급락 추가매수",
+  "description": "예시5에 더해 종가가 볼린저 하단 아래로 내려가면 10주 추가 매수.",
+  "buy_mode": "signal+dca",
+  "buy_signal": {
+    "logic": "AND",
+    "conditions": [
+      {
+        "type": "compare",
+        "col_a": "Close",
+        "op": "<",
+        "col_b": "bollinger20_lower"
+      }
+    ]
+  },
+  "sell_signal": null,
+  "signal_buy_qty": 10,
+  "sell_mode": "pct",
+  "sell_qty": 1,
+  "sell_pct": 1.0,
+  "allow_short": false,
+  "execution": "next_open",
+  "commission_rate": 0.00015,
+  "sell_tax_rate": 0.002,
+  "dca_freq": "monthly",
+  "dca_use_amount": true,
+  "dca_amount": 500000,
+  "dca_qty": 1
+}

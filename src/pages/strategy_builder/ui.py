@@ -370,6 +370,37 @@ def signal_group_editor(prefix: str, available_cols: list, label: str, min_conds
     }
 
 
+_OP_TEXT = {">": ">", "<": "<", ">=": "≥", "<=": "≤", "==": "="}
+
+
+def describe_condition(c: dict) -> str:
+    """Human-readable one-line description of a saved condition."""
+    t = c.get("type")
+    if t == "compare":
+        rhs = c.get("constant_value") if c.get("use_constant") else c.get("col_b")
+        text = f"{c.get('col_a')} {_OP_TEXT.get(c.get('op', '>'), c.get('op'))} {rhs}"
+    elif t == "price_cross_above":
+        text = f"{c.get('col_a')}이(가) {c.get('col_b')} 상향 돌파"
+    elif t == "price_cross_below":
+        text = f"{c.get('col_a')}이(가) {c.get('col_b')} 하향 돌파"
+    elif t == "bb_touch_lower":
+        text = f"볼린저 하단 터치 ({c.get('bb_id')})"
+    elif t == "bb_touch_upper":
+        text = f"볼린저 상단 터치 ({c.get('bb_id')})"
+    elif t == "holding_days":
+        text = f"보유 {c.get('threshold_days')}일 이상"
+    elif t == "always":
+        text = "항상"
+    else:
+        text = str(t)
+    if int(c.get("min_consec", 1) or 1) > 1:
+        text += f" ({c['min_consec']}일 연속)"
+    gates = [g for g in (c.get("gate_rules") or []) if g]
+    if gates:
+        text += " · 게이트: " + ", ".join(describe_condition(g) for g in gates if "conditions" not in g)
+    return text
+
+
 @st.dialog("🎯 시그널 조건 편집", width="large")
 def edit_signals_dialog(scope: str, available_cols: list):
     key_prefix = f"current_{scope}_group"
@@ -380,12 +411,25 @@ def edit_signals_dialog(scope: str, available_cols: list):
     if key_prefix not in st.session_state:
         st.session_state[key_prefix] = st.session_state.current_strat.get(f"{scope}_signal")
 
+    current = st.session_state.current_strat.get(f"{scope}_signal") or {}
+    clear_current = False
+    if current.get("conditions"):
+        lines = "\n".join(f"- {describe_condition(c)}" for c in current["conditions"])
+        st.info(f"**현재 조건** ({current.get('logic', 'AND')})\n\n{lines}")
+        st.caption("아래에서 조건을 추가하면 현재 조건을 **대체**합니다. "
+                   "조건을 추가하지 않고 적용하면 현재 조건이 그대로 유지됩니다.")
+        clear_current = st.checkbox("현재 조건 모두 삭제", key=f"{scope}_modal_clear")
+
     new_group = signal_group_editor(f"{scope}_modal", available_cols, f"{scope} 시그널", min_conds=0, scope=scope)
 
     col1, col2 = st.columns(2)
     with col1:
         if st.button("적용 및 닫기", type="primary", use_container_width=True):
-            st.session_state.current_strat[f"{scope}_signal"] = new_group
+            if new_group and new_group.get("conditions"):
+                st.session_state.current_strat[f"{scope}_signal"] = new_group
+            elif clear_current:
+                st.session_state.current_strat[f"{scope}_signal"] = None
+            # 새 조건도 없고 삭제도 선택하지 않았으면 기존 조건 유지
             st.rerun()
     with col2:
         if st.button("취소", use_container_width=True):
@@ -538,7 +582,7 @@ def render_strategy_sidebar(available_cols: list, ticker: str, sel_name: str):
         else:
             st.markdown(f"논리: **{buy_group['logic']}**")
             for c in buy_group["conditions"]:
-                st.caption(f"• {c['type']}: {c.get('col_a', '')} {c.get('op', '')} {c.get('col_b', c.get('constant_value', ''))}")
+                st.caption(f"• {describe_condition(c)}")
         if st.button("매수 조건 편집", key="sb_edit_buy", use_container_width=True):
             edit_signals_dialog("buy", available_cols)
 
@@ -549,7 +593,7 @@ def render_strategy_sidebar(available_cols: list, ticker: str, sel_name: str):
         else:
             st.markdown(f"논리: **{sell_group['logic']}**")
             for c in sell_group["conditions"]:
-                st.caption(f"• {c['type']}: {c.get('col_a', '')} {c.get('op', '')} {c.get('col_b', c.get('constant_value', ''))}")
+                st.caption(f"• {describe_condition(c)}")
         if st.button("매도 조건 편집", key="sb_edit_sell", use_container_width=True):
             edit_signals_dialog("sell", available_cols)
 

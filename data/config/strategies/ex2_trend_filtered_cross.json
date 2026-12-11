@@ -1,0 +1,41 @@
+{
+  "name": "예시2 장기추세 필터 골든크로스",
+  "description": "예시1에 'Close > MA120' 게이트를 더해 장기 하락 구간의 매수를 거른다.",
+  "buy_mode": "signal",
+  "buy_signal": {
+    "logic": "AND",
+    "conditions": [
+      {
+        "type": "price_cross_above",
+        "col_a": "ma5",
+        "col_b": "ma20",
+        "gate_rules": [
+          {
+            "type": "compare",
+            "col_a": "Close",
+            "op": ">",
+            "col_b": "ma120"
+          }
+        ]
+      }
+    ]
+  },
+  "sell_signal": {
+    "logic": "AND",
+    "conditions": [
+      {
+        "type": "price_cross_below",
+        "col_a": "ma5",
+        "col_b": "ma20"
+      }
+    ]
+  },
+  "signal_buy_qty": 30,
+  "sell_mode": "pct",
+  "sell_qty": 1,
+  "sell_pct": 1.0,
+  "allow_short": false,
+  "execution": "next_open",
+  "commission_rate": 0.00015,
+  "sell_tax_rate": 0.002
+}

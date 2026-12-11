@@ -1,0 +1,19 @@
+{
+  "name": "예시5 월 50만원 적립식",
+  "description": "매월 첫 거래일 시가에 50만원어치 매수, 매도 없음 (기간 끝에 일괄 청산). 다른 전략의 기준선.",
+  "buy_mode": "dca",
+  "buy_signal": null,
+  "sell_signal": null,
+  "signal_buy_qty": 30,
+  "sell_mode": "pct",
+  "sell_qty": 1,
+  "sell_pct": 1.0,
+  "allow_short": false,
+  "execution": "next_open",
+  "commission_rate": 0.00015,
+  "sell_tax_rate": 0.002,
+  "dca_freq": "monthly",
+  "dca_use_amount": true,
+  "dca_amount": 500000,
+  "dca_qty": 1
+}

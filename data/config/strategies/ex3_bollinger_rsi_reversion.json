@@ -1,0 +1,46 @@
+{
+  "name": "예시3 볼린저+RSI 역추세 (30일 손절)",
+  "description": "종가가 볼린저 하단 이하이고 RSI(14) ≤ 35면 30주 매수. 중심선 회복 또는 보유 30일 경과 시 전량 매도.",
+  "buy_mode": "signal",
+  "buy_signal": {
+    "logic": "AND",
+    "conditions": [
+      {
+        "type": "compare",
+        "col_a": "Close",
+        "op": "<=",
+        "col_b": "bollinger20_lower"
+      },
+      {
+        "type": "compare",
+        "col_a": "rsi14",
+        "op": "<=",
+        "use_constant": true,
+        "constant_value": 35
+      }
+    ]
+  },
+  "sell_signal": {
+    "logic": "OR",
+    "conditions": [
+      {
+        "type": "compare",
+        "col_a": "Close",
+        "op": ">=",
+        "col_b": "bollinger20_mid"
+      },
+      {
+        "type": "holding_days",
+        "threshold_days": 30
+      }
+    ]
+  },
+  "signal_buy_qty": 30,
+  "sell_mode": "pct",
+  "sell_qty": 1,
+  "sell_pct": 1.0,
+  "allow_short": false,
+  "execution": "next_open",
+  "commission_rate": 0.00015,
+  "sell_tax_rate": 0.002
+}
