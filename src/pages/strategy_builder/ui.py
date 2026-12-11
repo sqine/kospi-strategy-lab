@@ -350,7 +350,7 @@ def signal_group_editor(prefix: str, available_cols: list, label: str, min_conds
             st.rerun()
 
     if n_conds == 0:
-        st.info("조건이 없습니다. (미사용 또는 전체 보유)", icon="")
+        st.info("조건이 없다. (미사용 또는 전체 보유)", icon="")
         return None
 
     logic = st.radio("조건 간 논리", ["AND (모두)", "OR (하나라도)"], key=f"{prefix}_logic", horizontal=True)
@@ -370,7 +370,7 @@ def signal_group_editor(prefix: str, available_cols: list, label: str, min_conds
                         st.rerun()
                 else:
                     st.button("삭제", key=f"{prefix}_del_cond{i}_disabled", disabled=True,
-                              help="최소 1개 이상의 조건이 필요합니다" if min_conds > 0 else "")
+                              help="최소 1개 이상의 조건이 필요하다" if min_conds > 0 else "")
 
             cond = signal_condition_editor(f"{prefix}_cond{i}", available_cols, scope=scope)
             conditions.append(cond)
@@ -388,7 +388,7 @@ def edit_signals_dialog(scope: str, available_cols: list):
     key_prefix = f"current_{scope}_group"
 
     st.markdown(f"### {'매수' if scope == 'buy' else '매도'} 시그널 로직 설정")
-    st.caption("조건을 추가하고 연산자와 지표를 선택하세요. 변경사항은 자동으로 임시 저장됩니다.")
+    st.caption("조건을 추가하고 연산자와 지표를 고른다. 변경사항은 자동으로 임시 저장된다.")
 
     if key_prefix not in st.session_state:
         st.session_state[key_prefix] = st.session_state.current_strat.get(f"{scope}_signal")
@@ -398,8 +398,8 @@ def edit_signals_dialog(scope: str, available_cols: list):
     if current.get("conditions"):
         lines = "\n".join(f"- {describe_condition(c)}" for c in current["conditions"])
         st.info(f"**현재 조건** ({current.get('logic', 'AND')})\n\n{lines}")
-        st.caption("아래에서 조건을 추가하면 현재 조건을 **대체**합니다. "
-                   "조건을 추가하지 않고 적용하면 현재 조건이 그대로 유지됩니다.")
+        st.caption("아래에서 조건을 추가하면 현재 조건을 **대체**한다. "
+                   "조건을 추가하지 않고 적용하면 현재 조건이 그대로 유지된다.")
         clear_current = st.checkbox("현재 조건 모두 삭제", key=f"{scope}_modal_clear")
 
     new_group = signal_group_editor(f"{scope}_modal", available_cols, f"{scope} 시그널", min_conds=0, scope=scope)
@@ -471,7 +471,7 @@ def render_strategy_sidebar(available_cols: list, ticker: str, sel_name: str):
                 index=0,
                 key="sb_sell_mode",
                 disabled=True,
-                help="공매도 허용 시 비율(pct) 매도는 사용할 수 없습니다.",
+                help="공매도 허용 시 비율(pct) 매도는 사용할 수 없다.",
             )
         else:
             st.session_state.current_strat["sell_mode"] = st.selectbox(
@@ -537,7 +537,7 @@ def render_strategy_sidebar(available_cols: list, ticker: str, sel_name: str):
         index=exec_opts.index(cs.get("execution", "next_open")) if cs.get("execution") in exec_opts else 0,
         format_func=lambda e: {"next_open": "다음 날 시가 (권장)", "close": "신호 당일 종가 (낙관적)"}[e],
         key="sb_execution",
-        help="신호는 종가로 계산됩니다. 같은 종가에 체결하면 미래 정보를 쓰는 셈이라 결과가 부풀려집니다.",
+        help="신호는 종가로 계산된다. 같은 종가에 체결하면 미래 정보를 쓰는 셈이라 결과가 부풀려진다.",
     )
     c_fee, c_tax = st.sidebar.columns(2)
     with c_fee:
@@ -555,7 +555,7 @@ def render_strategy_sidebar(available_cols: list, ticker: str, sel_name: str):
     cs["cash_rate"] = st.sidebar.number_input(
         "현금 이자(연 %)", min_value=0.0, max_value=20.0, step=0.25, format="%.2f",
         value=float(cs.get("cash_rate", 0.0)) * 100, key="sb_cash_rate",
-        help="투자하지 않은 현금에 매일 붙는 이자. 배당은 data/dividends에 데이터가 있으면 자동으로 반영됩니다.",
+        help="투자하지 않은 현금에 매일 붙는 이자. 배당은 data/dividends에 데이터가 있으면 자동으로 반영된다.",
     ) / 100
 
     st.sidebar.divider()
@@ -680,7 +680,7 @@ def render_strategy_page():
         initial_cash = st.session_state.current_strat.get("initial_cash", 10_000_000)
         period_text = f"{start_date} – {end_date}"
         action_context = (
-            f"**{sel_name}** ({ticker})에 대해 **{strat_name}** 전략으로 백테스트를 실행하려고 합니다.\n\n"
+            f"**{sel_name}** ({ticker})에 대해 **{strat_name}** 전략으로 백테스트를 실행하려 한다.\n\n"
             f"분석 기간: `{period_text}`\n\n"
             f"매수 모드: `{buy_mode}` | 매도 모드: `{sell_mode}` | 초기 자금: {initial_cash:,.0f}원"
         )
@@ -771,7 +771,7 @@ def render_strategy_page():
                 kind="plotly",
                 data=fig_strategy.to_dict(),
                 title=f"{ticker_name} 전략 차트",
-                comment=(f"체결된 거래만 표시합니다. 매수 신호가 난 날 {n_buy_signals}일 중 실제 체결은 "
+                comment=(f"체결된 거래만 표시한다. 매수 신호가 난 날 {n_buy_signals}일 중 실제 체결은 "
                          f"{metrics.get('buy_count', 0)}회, 청산 {metrics.get('n_exits', 0)}회 "
                          "(포지션이 없을 때의 매도 신호는 무시)."),
                 collapsible=True,

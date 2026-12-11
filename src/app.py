@@ -43,7 +43,7 @@ st.set_page_config(
             "### KOSPI Strategy Lab\n"
             "채팅형 전략 수립 · 백테스트 도구.  \n"
             "KOSPI 주요 종목의 OHLCV · 투자자 수급 · 매크로 데이터를 통합 분석하고, "
-            "전략 수립 · 백테스트 · 비교까지 한 곳에서 수행합니다."
+            "전략 수립 · 백테스트 · 비교까지 한 곳에서 수행한다."
         ),
     },
 )
@@ -110,7 +110,7 @@ def main():
     menu_options = list(menu_items.keys())
     current_label = next((l for l, p in menu_items.items() if p == st.session_state.active_page), menu_options[0])
     selected_label = st.sidebar.selectbox(
-        "페이지를 이동하려면 선택하세요",
+        "이동할 페이지",
         options=menu_options,
         index=menu_options.index(current_label),
         label_visibility="collapsed"

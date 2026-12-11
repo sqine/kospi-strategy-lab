@@ -127,7 +127,7 @@ def render_analysis_page():
         period_text = f"{start_date} – {end_date}" if start_date and end_date else "미설정"
         action_context = (
             f"**{selected_name}** ({ticker})에 대해 "
-            f"**{ind_text}** 지표로 기술적 분석을 실행하려고 합니다.\n\n"
+            f"**{ind_text}** 지표로 기술적 분석을 실행하려 한다.\n\n"
             f"분석 기간: `{period_text}`"
         )
         render_chat_page(
@@ -258,4 +258,4 @@ def render_analysis_page():
             actions=[{"label": "분석 재실행", "icon": "refresh", "key": "run_analysis", "type": "secondary"}],
         )
     else:
-        st.error("데이터를 불러올 수 없습니다.")
+        st.error("데이터를 불러올 수 없다.")

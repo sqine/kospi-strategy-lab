@@ -68,7 +68,7 @@ def render_macro_page():
     active_inds = macro_config.get("active_indicators", [])
 
     if not active_inds:
-        st.warning("활성화된 매크로 지표가 없습니다. [설정] 페이지에서 지표를 추가해 주세요.")
+        st.warning("활성화된 매크로 지표가 없다. [설정] 페이지에서 지표를 추가해야 한다.")
         return
 
     macro_mapping = {m['name']: m['id'] for m in active_inds}
@@ -91,7 +91,7 @@ def render_macro_page():
     if m_df is not None:
         m_col = get_macro_col(m_df)
         if not m_col:
-            st.error("매크로 데이터의 컬럼을 확인할 수 없습니다.")
+            st.error("매크로 데이터의 컬럼을 확인할 수 없다.")
             return
 
         sector_indices = _calculate_all_sector_indices()
@@ -165,7 +165,7 @@ def render_macro_page():
         # ── AI 분석 섹션 ──────────────────────────────────────────
         m_df_clean = m_df[m_col].dropna()
         if len(m_df_clean) < 2:
-            st.warning("분석을 위한 데이터가 충분하지 않습니다.")
+            st.warning("분석을 위한 데이터가 충분하지 않다.")
             return
 
         recent_val = m_df_clean.iloc[-1]
@@ -179,9 +179,9 @@ def render_macro_page():
         macro_tip = ""
         if "USD/KRW" in selected_label:
             if m_change > 1:
-                macro_tip = "\n\n**환율 급등**: 원화 약세로 인해 외국인 이탈 가능성이 높아지며, 수출주 유불리를 점검해야 합니다."
+                macro_tip = "\n\n**환율 급등**: 원화 약세로 인해 외국인 이탈 가능성이 높아지며, 수출주 유불리를 점검해야 한다."
             elif m_change < -1:
-                macro_tip = "\n\n**환율 안정**: 원화 강세 기조로 외국인 수급 개선 및 내수주/항공주 등에 우호적인 환경입니다."
+                macro_tip = "\n\n**환율 안정**: 원화 강세 기조로 외국인 수급 개선 및 내수주/항공주 등에 우호적인 환경이다."
 
         corr_val = sec_df[target_sector].corr(m_df[m_col]) if target_sector in sec_df.columns else 0
         initial_comment = interpret_macro(
@@ -229,4 +229,4 @@ def render_macro_page():
             quick_prompts=AI_QUICK_PROMPTS,
         )
     else:
-        st.error("매크로 데이터를 불러올 수 없습니다.")
+        st.error("매크로 데이터를 불러올 수 없다.")

@@ -161,7 +161,7 @@ def simulate_paths(hist: pd.DataFrame, spec: SimulationSpec) -> tuple[List[pd.Da
     """
     comp = daily_components(hist)
     if len(comp) < 100:
-        raise ValueError("시뮬레이션에는 최소 100거래일의 과거 데이터가 필요합니다")
+        raise ValueError("시뮬레이션에는 최소 100거래일의 과거 데이터가 필요하다")
     rng = np.random.default_rng(spec.seed)
     last_close = float(hist["Close"].dropna().iloc[-1])
     dates = pd.bdate_range(hist.index[-1] + pd.Timedelta(days=1), periods=spec.n_days)

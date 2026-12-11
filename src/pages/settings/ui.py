@@ -152,7 +152,7 @@ def render_settings_page():
 
     with tab3:
         st.subheader("매크로 데이터 관리")
-        st.write("분석에 사용할 매크로 지표 및 지수를 관리합니다.")
+        st.write("분석에 사용할 매크로 지표 및 지수를 관리한다.")
 
         macro_config = load_macro_settings()
 
@@ -170,7 +170,7 @@ def render_settings_page():
                         new_count += 1
                 if new_count > 0:
                     save_macro_settings(macro_config)
-                    st.success(f"{new_count}개의 지표가 활성화되었습니다.")
+                    st.success(f"{new_count}개의 지표가 활성화되었다.")
                     st.rerun()
 
         with st.expander("커스텀 지표 직접 추가 (yfinance/FRED)", expanded=False):
@@ -189,7 +189,7 @@ def render_settings_page():
                         st.success(f"'{c_name}' 추가 완료")
                         st.rerun()
                     else:
-                        st.error("이미 존재하는 ID입니다.")
+                        st.error("이미 존재하는 ID이다.")
 
         st.divider()
         st.subheader("현재 활성화된 매크로 지표")
@@ -212,7 +212,7 @@ def render_settings_page():
                     importlib.reload(investor_collector)
                     for stock in MAJOR_KOSPI_STOCKS:
                         investor_collector.sync_investor_data(stock['Code'])
-                    st.success("모든 종목의 수급 데이터 동기화가 완료되었습니다.")
+                    st.success("모든 종목의 수급 데이터 동기화가 완료되었다.")
                 except Exception as e:
                     st.error(f"수급 데이터 동기화 중 오류 발생: {e}")
 
@@ -228,16 +228,16 @@ def render_settings_page():
                     failed_list = macro_collector.collect_macro_data(progress_callback=progress_callback)
 
                     if not failed_list:
-                        st.success("모든 매크로 데이터 수집이 완료되었습니다.")
+                        st.success("모든 매크로 데이터 수집이 완료되었다.")
                     else:
-                        st.warning(f"수집 완료 (일부 실패): {', '.join(failed_list)} 항목의 데이터를 불러오지 못했습니다.")
+                        st.warning(f"수집 완료 (일부 실패): {', '.join(failed_list)} 항목의 데이터를 불러오지 못했다.")
                 except Exception as e:
                     st.error(f"수집 중 예상치 못한 오류 발생: {e}")
 
     with tab4:
         st.subheader("AI 모델")
-        st.write("채팅 에이전트가 쓸 모델을 고릅니다. API 키는 .env에 넣습니다 "
-                 "(GOOGLE_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY). 로컬 모델은 키가 필요 없습니다.")
+        st.write("채팅 에이전트가 쓸 모델을 고른다. API 키는 .env에 넣는다 "
+                 "(GOOGLE_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY). 로컬 모델은 키가 필요 없다.")
         from src.agents.llm import PROVIDERS, provider_status
 
         ai_config = st.session_state.ai_config
@@ -252,13 +252,13 @@ def render_settings_page():
             models.append(cur_model)
         model = st.selectbox("모델", models, index=models.index(cur_model) if cur_model in models else 0, key="ai_model")
         custom = st.text_input("다른 모델 이름 (선택)", value="", key="ai_model_custom",
-                               help="목록에 없는 모델을 쓰려면 정확한 이름을 입력하세요.")
+                               help="목록에 없는 모델을 쓰려면 정확한 이름을 입력한다.")
         base_url = ""
         if provider in ("ollama", "openai"):
             base_url = st.text_input("서버 주소 (선택)", key="ai_base_url",
                                      value=ai_config.get("base_url", meta.get("base_url", "")) if provider == cur_provider
                                      else meta.get("base_url", ""),
-                                     help="OpenAI 호환 서버(Ollama, LM Studio, vLLM 등)의 /v1 주소. OpenAI 본 서버는 비워 두세요.")
+                                     help="OpenAI 호환 서버(Ollama, LM Studio, vLLM 등)의 /v1 주소. OpenAI 본 서버는 비워 둔다.")
         st.caption(provider_status({"provider": provider, "base_url": base_url}))
 
         if st.button("AI 설정 저장"):
@@ -269,4 +269,4 @@ def render_settings_page():
             save_ai_config(new_cfg)
             for k in [k for k in st.session_state.keys() if str(k).endswith("_agent")]:
                 del st.session_state[k]      # agents are rebuilt with the new model
-            st.success(f"저장했습니다: {PROVIDERS[provider]['label']} · {new_cfg['model_name']}")
+            st.success(f"저장했다: {PROVIDERS[provider]['label']} · {new_cfg['model_name']}")

@@ -59,7 +59,7 @@ def _snapshot_refresh_dialog():
     if mode == "관심 목록":
         wl = _load_watchlists()
         if not wl:
-            st.warning("저장된 관심 목록이 없습니다. 먼저 관심 목록을 만들어 주세요.")
+            st.warning("저장된 관심 목록이 없다. 먼저 관심 목록을 만들어야 한다.")
             return
         selected_watchlist = st.selectbox(
             "관심 목록 선택", list(wl.keys()), key="dlg_watchlist_select"
@@ -74,7 +74,7 @@ def _snapshot_refresh_dialog():
             max_value=3650,
             step=7,
             key="dlg_analysis_days",
-            help="OHLCV 데이터 분석 기간. 지표 계산용 warm-up은 자동 추가됩니다.",
+            help="OHLCV 데이터 분석 기간. 지표 계산용 warm-up은 자동 추가된다.",
         )
     with col2:
         from src.features.screener.engine import get_warmup_for_indicators
@@ -82,7 +82,7 @@ def _snapshot_refresh_dialog():
         st.metric("지표 Warm-up", f"{warmup}일", help="MA(60) 등 지표 계산에 필요한 추가 기간")
 
     st.info(
-        "이미 로컬에 캐시된 OHLCV 데이터는 다시 다운로드하지 않습니다.",
+        "이미 로컬에 캐시된 OHLCV 데이터는 다시 다운로드하지 않는다.",
     )
 
     if st.button(
@@ -100,7 +100,7 @@ def _run_snapshot_update(mode: str, analysis_days: int, watchlist_name: str | No
         from src.data_pipeline.stock_universe import load_kospi_stocks
         stocks_df = load_kospi_stocks()
         if stocks_df.empty:
-            st.error("종목 목록을 가져올 수 없습니다.")
+            st.error("종목 목록을 가져올 수 없다.")
             return
         stock_list = stocks_df.to_dict("records")
         st.info(f"코스피 {len(stock_list)}종목 대상 스냅샷 생성...")
@@ -108,7 +108,7 @@ def _run_snapshot_update(mode: str, analysis_days: int, watchlist_name: str | No
         wl = _load_watchlists()
         stock_list = wl.get(watchlist_name, [])
         if not stock_list:
-            st.error(f"'{watchlist_name}' 관심 목록이 비어 있습니다.")
+            st.error(f"'{watchlist_name}' 관심 목록이 비어 있다.")
             return
         st.info(f"관심 목록 '{watchlist_name}' ({len(stock_list)}종목) 스냅샷 생성...")
     else:
@@ -135,7 +135,7 @@ def _run_snapshot_update(mode: str, analysis_days: int, watchlist_name: str | No
         st.success("스냅샷 갱신 완료!")
         st.rerun()
     else:
-        st.error("스냅샷 생성 실패. 데이터를 확인해 주세요.")
+        st.error("스냅샷 생성 실패. 데이터를 확인해야 한다.")
 
 
 # ─── 관심 목록 관리 다이얼로그 ─────────────────────────────────────────────────
@@ -190,9 +190,9 @@ def _watchlist_manage_dialog():
                     if picked_sectors:
                         filtered = all_stocks[all_stocks["Sector"].isin(picked_sectors)]
                         selected_stocks = filtered[["Code", "Name"]].to_dict("records")
-                        st.caption(f"{len(selected_stocks)}개 종목이 선택됩니다.")
+                        st.caption(f"{len(selected_stocks)}개 종목이 선택된다.")
                 else:
-                    st.caption("섹터 정보가 없습니다. '전종목에서 검색'을 이용하세요.")
+                    st.caption("섹터 정보가 없다. '전종목에서 검색'을 쓰면 된다.")
 
         elif add_mode == "직접 입력":
             raw = st.text_area(
@@ -221,7 +221,7 @@ def _watchlist_manage_dialog():
     # ── 탭2: 편집/삭제 ──
     with tab_edit:
         if not watchlists:
-            st.info("저장된 관심 목록이 없습니다.")
+            st.info("저장된 관심 목록이 없다.")
         else:
             for wl_name, wl_stocks in watchlists.items():
                 with st.expander(f"**{wl_name}** ({len(wl_stocks)}종목)"):
@@ -509,7 +509,7 @@ def render_screener_page():
 
     # 스냅샷 없음
     if df is None or df.empty:
-        st.warning("스크리너 데이터가 없습니다. 사이드바에서 '스냅샷 갱신'을 눌러주세요.")
+        st.warning("스크리너 데이터가 없다. 사이드바에서 '스냅샷 갱신'을 누르면 된다.")
         return
 
     # ── 관심 목록 필터 적용 ──
@@ -521,7 +521,7 @@ def render_screener_page():
             wl_codes = {s["Code"] for s in wl_stocks}
             df = df[df["Code"].astype(str).isin(wl_codes)]
             if df.empty:
-                st.info(f"관심 목록 '{active_wl_name}'에 해당하는 종목이 스냅샷에 없습니다.")
+                st.info(f"관심 목록 '{active_wl_name}'에 해당하는 종목이 스냅샷에 없다.")
                 return
 
     # ── 필터 적용 ──
@@ -596,14 +596,14 @@ def render_screener_page():
                 kind="dataframe",
                 data=satisfied_records,
                 title=f"만족 ({len(satisfied_df)}개)",
-                comment=f"{len(active_filters)}개 필터 조건을 충족하는 종목입니다. 행을 선택하여 관심 목록에 추가할 수 있습니다.",
+                comment=f"{len(active_filters)}개 필터 조건을 충족하는 종목이다. 행을 선택하여 관심 목록에 추가할 수 있다.",
                 selectable=True,
             ),
             ContentBlock(
                 kind="dataframe",
                 data=unsatisfied_records,
                 title=f"미달 ({len(unsatisfied_df)}개)",
-                comment="필터 조건을 만족하지 않는 종목입니다.",
+                comment="필터 조건을 만족하지 않는 종목이다.",
                 selectable=True,
             ),
         ],
@@ -621,8 +621,8 @@ def render_screener_page():
         agent_name="ScreenerAnalyst",
         agent_role=(
             "주식 스크리닝 및 필터 분석 전문가. "
-            "사용자의 요청에 따라 스크리너 필터를 설정, 추가, 제거할 수 있습니다. "
-            "필터를 변경한 후에는 반드시 get_screener_results를 호출하여 결과를 확인하세요. "
+            "사용자의 요청에 따라 스크리너 필터를 설정, 추가, 제거할 수 있다. "
+            "필터를 변경한 후에는 반드시 get_screener_results를 호출하여 결과를 확인한다. "
             "사용 가능한 지표: RSI_14, MA_20, MA_60, MACD_macd, MACD_signal, MACD_hist, "
             "BB_pctb, BB_upper, BB_lower, BB_mid, Pct_Change_1D, Pct_Change_5D, Close, Volume"
         ),

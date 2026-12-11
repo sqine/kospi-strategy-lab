@@ -97,7 +97,7 @@ def _render_pending_actions(page_key: str):
 
     with st.container():
         st.markdown("---")
-        st.markdown("#### AI가 다음 액션을 실행하려고 합니다")
+        st.markdown("#### AI가 다음 액션을 실행하려 한다")
         if ai_note:
             st.info(ai_note)
         for i, action in enumerate(actions):
@@ -110,7 +110,7 @@ def _render_pending_actions(page_key: str):
                 "기존 필터 초기화 후 새 필터만 적용",
                 value=st.session_state.get(replace_key, False),
                 key=replace_key,
-                help="체크하면 기존 필터를 모두 삭제한 뒤 위 액션의 필터만 적용합니다.",
+                help="체크하면 기존 필터를 모두 삭제한 뒤 위 액션의 필터만 적용한다.",
             )
 
         col_accept, col_reject, col_spacer = st.columns([1, 1, 3])
@@ -190,7 +190,7 @@ def _process_accepted_actions(page_key: str):
         )
     else:
         st.session_state[history_key].append(
-            {"role": "assistant", "content": "액션을 실행할 수 없습니다.", "page": page_key}
+            {"role": "assistant", "content": "액션을 실행할 수 없다.", "page": page_key}
         )
 
     st.rerun()
@@ -203,7 +203,7 @@ def _handle_reject(page_key: str):
 
     st.session_state[history_key].append(
         {"role": "assistant",
-         "content": "액션이 취소되었습니다. 다른 요청이 있으시면 말씀해 주세요.",
+         "content": "액션을 취소했다.",
          "page": page_key}
     )
     if pending_key in st.session_state:
@@ -222,7 +222,7 @@ def _confirm_clear_dialog(page_key: str):
     pending_key = f"{page_key}_pending_actions"
     confirm_clear_key = f"{page_key}_confirm_clear"
 
-    st.warning("대화 내역이 모두 삭제됩니다. 정말 초기화하시겠습니까?")
+    st.warning("대화 내역이 모두 삭제된다. 초기화할까?")
     c_yes, c_no = st.columns(2)
     with c_yes:
         if st.button("초기화",
@@ -301,7 +301,7 @@ def render_chat_page(
     # ── 페이지 진입 시 안내 메시지를 히스토리에 자동 삽입 ──
     welcome_key = f"{page_key}_welcomed"
     if not st.session_state.get(welcome_key):
-        welcome_msg = f"**{page_label}** 페이지입니다. 궁금한 점을 질문하거나 명령어를 입력하세요."
+        welcome_msg = f"**{page_label}** 페이지이다. 질문하거나 명령어를 입력하면 된다."
         st.session_state[history_key].append(
             {"role": "assistant", "content": welcome_msg, "page": page_key}
         )
@@ -584,9 +584,9 @@ def render_chat_page(
         else:
             placeholder = "질문 또는 명령 입력..."
     elif use_tools:
-        placeholder = "필터 설정을 지시하거나 분석을 요청하세요..."
+        placeholder = "필터 설정이나 분석을 요청..."
     else:
-        placeholder = "분석 결과에 대해 더 물어보세요..."
+        placeholder = "분석 결과에 대해 더 묻기..."
     # 카운터 기반 키: 전송 시 카운터 증가 → 새 key → 빈 입력창 (중복 전송 방지)
     submit_count = st.session_state.get(f"{page_key}_submit_count", 0)
     input_key = f"chat_input_{page_key}_{submit_count}"
@@ -621,7 +621,7 @@ def render_chat_page(
                     del st.session_state[pkey]
                 st.session_state[history_key].append(
                     {"role": "assistant",
-                     "content": "요청이 취소되었습니다.",
+                     "content": "요청이 취소되었다.",
                      "page": page_key}
                 )
                 st.rerun()
@@ -707,7 +707,7 @@ def render_chat_page(
                 # → 사용자가 선택하기 전이므로 "채팅 나오기 전" 상태 유지
                 st.rerun()
             else:
-                resp = ai_response or "요청을 처리할 수 없습니다. 다시 시도해 주세요."
+                resp = ai_response or "요청을 처리하지 못했다. 다시 시도하면 된다."
                 # 스트리밍 표시: 분석 본문 → AI 응답 → 안내 문구
                 with st.chat_message("assistant"):
                     st.caption(_page_tag(page_key))

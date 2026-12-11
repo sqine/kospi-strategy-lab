@@ -63,7 +63,7 @@ def render_comparison_page():
         items_text = ", ".join(selected_items) if selected_items else "없음"
         period_text = f"{start_date} – {end_date}" if start_date and end_date else "미설정"
         action_context = (
-            f"**{items_text}** 종목에 대해 비교 분석을 실행하려고 합니다.\n\n"
+            f"**{items_text}** 종목에 대해 비교 분석을 실행하려 한다.\n\n"
             f"분석 기간: `{period_text}`\n\n"
             f"기준 종목: **{base_item}** → 비교 종목: **{compare_with}** ({metric_type})"
         )
@@ -101,7 +101,7 @@ def render_comparison_page():
         compare_df = raw_compare_df.loc[str(start_date):str(end_date)].ffill()
 
         if compare_df.empty:
-            st.warning("선택한 기간에 데이터가 없습니다.")
+            st.warning("선택한 기간에 데이터가 없다.")
             return
 
         norm_df = (compare_df / compare_df.iloc[0]) * 100
@@ -134,7 +134,7 @@ def render_comparison_page():
             proc_df = proc_df.dropna()
 
             if len(proc_df) < 10:
-                st.error("분석에 필요한 충분한 데이터(최소 10영업일)가 없습니다.")
+                st.error("분석에 필요한 충분한 데이터(최소 10영업일)가 없다.")
             else:
                 lags = list(range(21))
                 corrs = [proc_df[base_item].corr(proc_df[compare_with].shift(k)) for k in lags]
@@ -231,4 +231,4 @@ def render_comparison_page():
                     actions=[{"label": "비교 재실행", "icon": "refresh", "key": "run_comparison", "type": "secondary"}],
                 )
         else:
-            st.warning("분석을 위해 최소 2개 이상의 종목을 선택해 주세요.")
+            st.warning("분석을 위해 최소 2개 종목을 선택해야 한다.")

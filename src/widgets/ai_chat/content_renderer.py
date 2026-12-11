@@ -88,7 +88,7 @@ def _render_block_content(block: ContentBlock, block_key: str = ""):
             fig = go.Figure(block.data)
             st.plotly_chart(fig, use_container_width=True)
         else:
-            st.warning("Plotly가 설치되지 않아 차트를 표시할 수 없습니다.")
+            st.warning("Plotly가 설치되지 않아 차트를 표시할 수 없다.")
 
     elif block.kind == "dataframe":
         df = pd.DataFrame(block.data)

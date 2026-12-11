@@ -42,7 +42,7 @@ def interpret_screener(
         parts.append(f"**적용 필터:** {fl}\n")
 
     if satisfied_df.empty:
-        parts.append("> 조건을 만족하는 종목이 없습니다. 필터를 완화해 보세요.\n")
+        parts.append("> 조건을 만족하는 종목이 없다. 필터를 완화해 볼 만하다.\n")
         return "\n".join(parts)
 
     # RSI 분석
@@ -94,7 +94,7 @@ def interpret_screener(
                     f"급등(>5%) {strong_up}개 · 급락(<-5%) {strong_down}개\n"
                 )
 
-    parts.append("---\n필터 변경을 지시하거나 분석을 요청해 보세요!")
+    parts.append("---\n필터를 바꾸거나 분석을 요청할 수 있다.")
     return "\n".join(parts)
 
 
@@ -181,7 +181,7 @@ def interpret_analysis(
     if inv_summary and inv_summary != "수급 데이터 없음":
         parts.append(f"**수급 요약:** {inv_summary}\n")
 
-    parts.append("---\n추세, 지지/저항, 매매 시그널 등 더 궁금한 점을 물어보세요!")
+    parts.append("---\n추세, 지지/저항, 매매 시그널 등은 이어서 물어보면 된다.")
     return "\n".join(parts)
 
 
@@ -248,11 +248,11 @@ def interpret_comparison(
     if parsed:
         spread = max(parsed.values()) - min(parsed.values())
         if spread > 20:
-            parts.append("**인사이트:** 종목 간 성과 괴리가 크므로 페어 트레이딩 기회를 검토해 보세요.\n")
+            parts.append("**인사이트:** 종목 간 성과 괴리가 크므로 페어 트레이딩 기회를 검토해 볼 만하다.\n")
         elif spread < 5:
-            parts.append("**인사이트:** 종목 간 성과가 유사하여 분산 효과가 제한적일 수 있습니다.\n")
+            parts.append("**인사이트:** 종목 간 성과가 유사하여 분산 효과가 제한적일 수 있다.\n")
 
-    parts.append("---\n선행/후행 관계, 페어 트레이딩, 포트폴리오 구성 등을 물어보세요!")
+    parts.append("---\n선행/후행 관계, 페어 트레이딩, 포트폴리오 구성 등은 이어서 물어보면 된다.")
     return "\n".join(parts)
 
 
@@ -331,27 +331,27 @@ def interpret_strategy(
 
     # 거래 빈도
     if buy_count == 0:
-        parts.append("**매수 시그널이 발생하지 않았습니다.** 조건을 완화해 보세요.\n")
+        parts.append("**매수 시그널이 발생하지 않았다.** 조건을 완화해 볼 만하다.\n")
     elif buy_count < 5:
-        parts.append(f"매수 횟수 {buy_count}회 — 표본이 적어 통계적 신뢰도가 낮을 수 있습니다.\n")
+        parts.append(f"매수 횟수 {buy_count}회 — 표본이 적어 통계적 신뢰도가 낮을 수 있다.\n")
 
     # 투자 비중 · 비용
     exposure = metrics.get("exposure_pct")
     if exposure is not None and exposure < 20:
         parts.append(f"평균 투자 비중 {exposure:.1f}% — 자금 대부분이 현금으로 남아 있어 "
-                     "수익률이 신호 품질보다 포지션 크기에 좌우됩니다.\n")
+                     "수익률이 신호 품질보다 포지션 크기에 좌우된다.\n")
     fees, taxes = metrics.get("total_fees", 0), metrics.get("total_taxes", 0)
     if fees or taxes:
         parts.append(f"거래 비용: 수수료 {fees:,.0f}원 · 매도세 {taxes:,.0f}원 (수익률에 반영됨)\n")
 
     # 리스크 분석
     if abs(mdd) > 30:
-        parts.append("**MDD 30% 초과** — 손절(Stop-Loss) 규칙 추가를 권장합니다.\n")
+        parts.append("**MDD 30% 초과** — 손절 규칙을 추가할 만하다.\n")
 
     if sharpe < 0:
-        parts.append("**음의 샤프 비율** — 무위험 수익률 대비 성과가 부족합니다.\n")
+        parts.append("**음의 샤프 비율** — 무위험 수익률 대비 성과가 부족하다.\n")
 
-    parts.append("---\n수익 원인, MDD 구간, 최적화 방안 등을 물어보세요!")
+    parts.append("---\n수익 원인, MDD 구간, 개선 방안 등은 이어서 물어보면 된다.")
     return "\n".join(parts)
 
 
@@ -375,7 +375,7 @@ def interpret_strategy_comparison(
     )
 
     if success_df.empty:
-        parts.append("> 성공한 백테스트 결과가 없습니다.\n")
+        parts.append("> 성공한 백테스트 결과가 없다.\n")
         return "\n".join(parts)
 
     avg_ret = success_df["총 수익률(%)"].mean()
@@ -415,7 +415,7 @@ def interpret_strategy_comparison(
             f"(수익률 표준편차 {strat_stats.loc[most_stable, 'std']:.2f}%)\n"
         )
 
-    parts.append("---\n최적 조합, 강건성 평가, 포트폴리오 구성 등을 물어보세요!")
+    parts.append("---\n최적 조합, 강건성, 포트폴리오 구성 등은 이어서 물어보면 된다.")
     return "\n".join(parts)
 
 
@@ -502,5 +502,5 @@ def interpret_macro(
             parts.append(f"**양의 상관 Top:** {pos_str}")
             parts.append(f"**음의 상관 Top:** {neg_str}\n")
 
-    parts.append("---\n시나리오 분석, 리스크 진단, 섹터 로테이션 등을 물어보세요!")
+    parts.append("---\n시나리오 분석, 리스크 진단, 섹터 로테이션 등은 이어서 물어보면 된다.")
     return "\n".join(parts)

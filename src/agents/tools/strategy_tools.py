@@ -42,7 +42,7 @@ def _suggest(col: str, cols: List[str]) -> str:
 def _validate_condition(c: Any, cols: List[str], scope: str, path: str, errors: List[str],
                         depth: int = 0) -> Optional[Dict[str, Any]]:
     if not isinstance(c, dict):
-        errors.append(f"{path}: 조건은 객체여야 합니다")
+        errors.append(f"{path}: 조건은 객체여야 한다")
         return None
     if "conditions" in c:                                   # nested group used as a gate
         return _validate_group(c, cols, scope, path, errors, depth + 1)
@@ -56,10 +56,10 @@ def _validate_condition(c: Any, cols: List[str], scope: str, path: str, errors: 
     def col(key):
         v = c.get(key)
         if not isinstance(v, str) or not v:
-            errors.append(f"{path}.{key}: 컬럼 이름이 필요합니다")
+            errors.append(f"{path}.{key}: 컬럼 이름이 필요하다")
             return None
         if v not in cols:
-            errors.append(f"{path}.{key}: 컬럼 '{v}'이(가) 없습니다{_suggest(v, cols)}")
+            errors.append(f"{path}.{key}: 컬럼 '{v}'이(가) 없다{_suggest(v, cols)}")
             return None
         return v
 
@@ -67,7 +67,7 @@ def _validate_condition(c: Any, cols: List[str], scope: str, path: str, errors: 
         out["col_a"] = col("col_a")
         op = c.get("op", ">")
         if op not in OPS:
-            errors.append(f"{path}.op: '{op}'은(는) 쓸 수 없습니다 (가능: {', '.join(sorted(OPS))})")
+            errors.append(f"{path}.op: '{op}'은(는) 쓸 수 없다 (가능: {', '.join(sorted(OPS))})")
         out["op"] = op
         use_const = bool(c.get("use_constant")) or ("constant_value" in c and not c.get("col_b"))
         if use_const:
@@ -75,7 +75,7 @@ def _validate_condition(c: Any, cols: List[str], scope: str, path: str, errors: 
                 out["use_constant"] = True
                 out["constant_value"] = float(c.get("constant_value"))
             except (TypeError, ValueError):
-                errors.append(f"{path}.constant_value: 숫자가 필요합니다")
+                errors.append(f"{path}.constant_value: 숫자가 필요하다")
         else:
             out["use_constant"] = False
             out["col_b"] = col("col_b")
@@ -86,7 +86,7 @@ def _validate_condition(c: Any, cols: List[str], scope: str, path: str, errors: 
                         raise ValueError
                     out["col_b_mult"] = m
                 except (TypeError, ValueError):
-                    errors.append(f"{path}.col_b_mult: 0보다 크고 100 이하인 숫자가 필요합니다")
+                    errors.append(f"{path}.col_b_mult: 0보다 크고 100 이하인 숫자가 필요하다")
     elif t in ("price_cross_above", "price_cross_below"):
         out["col_a"] = col("col_a")
         out["col_b"] = col("col_b")
@@ -94,17 +94,17 @@ def _validate_condition(c: Any, cols: List[str], scope: str, path: str, errors: 
         bb = c.get("bb_id", "bollinger20")
         if f"{bb}_lower" not in cols:
             bbs = sorted({x[:-len("_lower")] for x in cols if x.endswith("_lower")})
-            errors.append(f"{path}.bb_id: 볼린저 지표 '{bb}'이(가) 없습니다 (가능: {', '.join(bbs) or '없음'})")
+            errors.append(f"{path}.bb_id: 볼린저 지표 '{bb}'이(가) 없다 (가능: {', '.join(bbs) or '없음'})")
         out["bb_id"] = bb
     elif t == "holding_days":
         if scope != "sell":
-            errors.append(f"{path}: holding_days는 매도 조건에서만 쓸 수 있습니다")
+            errors.append(f"{path}: holding_days는 매도 조건에서만 쓸 수 있다")
         try:
             out["threshold_days"] = int(c.get("threshold_days"))
             if out["threshold_days"] < 1:
                 raise ValueError
         except (TypeError, ValueError):
-            errors.append(f"{path}.threshold_days: 1 이상의 정수가 필요합니다")
+            errors.append(f"{path}.threshold_days: 1 이상의 정수가 필요하다")
 
     try:
         mc = int(c.get("min_consec", 1) or 1)
@@ -112,7 +112,7 @@ def _validate_condition(c: Any, cols: List[str], scope: str, path: str, errors: 
             raise ValueError
         out["min_consec"] = mc
     except (TypeError, ValueError):
-        errors.append(f"{path}.min_consec: 1~60 사이 정수가 필요합니다")
+        errors.append(f"{path}.min_consec: 1~60 사이 정수가 필요하다")
 
     gates = c.get("gate_rules") or []
     if gates:
@@ -129,19 +129,19 @@ def _validate_group(g: Any, cols: List[str], scope: str, path: str, errors: List
     if g is None:
         return None
     if depth > 2:
-        errors.append(f"{path}: 조건 중첩이 너무 깊습니다")
+        errors.append(f"{path}: 조건 중첩이 너무 깊다")
         return None
     if not isinstance(g, dict) or not isinstance(g.get("conditions"), list):
-        errors.append(f"{path}: {{\"logic\": ..., \"conditions\": [...]}} 형태여야 합니다")
+        errors.append(f"{path}: {{\"logic\": ..., \"conditions\": [...]}} 형태여야 한다")
         return None
     conds = g["conditions"]
     if not conds:
         return None
     if len(conds) > MAX_CONDITIONS:
-        errors.append(f"{path}: 조건은 최대 {MAX_CONDITIONS}개까지 가능합니다")
+        errors.append(f"{path}: 조건은 최대 {MAX_CONDITIONS}개까지 가능하다")
     logic = str(g.get("logic", "AND")).upper()
     if logic not in ("AND", "OR"):
-        errors.append(f"{path}.logic: AND 또는 OR만 가능합니다")
+        errors.append(f"{path}.logic: AND 또는 OR만 가능하다")
     out = {
         "logic": logic,
         "conditions": [x for x in (
@@ -154,7 +154,7 @@ def _validate_group(g: Any, cols: List[str], scope: str, path: str, errors: List
             raise ValueError
         out["consecutive"] = cons
     except (TypeError, ValueError):
-        errors.append(f"{path}.consecutive: 1~60 사이 정수가 필요합니다")
+        errors.append(f"{path}.consecutive: 1~60 사이 정수가 필요하다")
     return out
 
 
@@ -169,9 +169,9 @@ def validate_strategy(spec: Any, available_cols: List[str]) -> Tuple[Dict[str, A
         try:
             spec = json.loads(spec)
         except json.JSONDecodeError as e:
-            return {}, [f"strategy_json이 올바른 JSON이 아닙니다: {e}"], []
+            return {}, [f"strategy_json이 올바른 JSON이 아니다: {e}"], []
     if not isinstance(spec, dict):
-        return {}, ["전략은 JSON 객체여야 합니다"], []
+        return {}, ["전략은 JSON 객체여야 한다"], []
 
     unknown = set(spec) - TOP_LEVEL_KEYS
     if unknown:
@@ -184,16 +184,16 @@ def validate_strategy(spec: Any, available_cols: List[str]) -> Tuple[Dict[str, A
 
     buy_mode = spec.get("buy_mode", "signal")
     if buy_mode not in ("signal", "dca", "signal+dca"):
-        errors.append(f"buy_mode: '{buy_mode}'은(는) 쓸 수 없습니다 (signal, dca, signal+dca)")
+        errors.append(f"buy_mode: '{buy_mode}'은(는) 쓸 수 없다 (signal, dca, signal+dca)")
     out["buy_mode"] = buy_mode
 
     out["buy_signal"] = _validate_group(spec.get("buy_signal"), cols, "buy", "buy_signal", errors)
     out["sell_signal"] = _validate_group(spec.get("sell_signal"), cols, "sell", "sell_signal", errors)
     if buy_mode in ("signal", "signal+dca") and not (out["buy_signal"] and out["buy_signal"]["conditions"]):
-        errors.append("buy_signal: 시그널 매수 모드에는 매수 조건이 하나 이상 필요합니다")
+        errors.append("buy_signal: 시그널 매수 모드에는 매수 조건이 하나 이상 필요하다")
     if any(c.get("col_a") in DYNAMIC_COLS or c.get("col_b") in DYNAMIC_COLS
            for c in (out["buy_signal"] or {}).get("conditions", [])) and buy_mode == "signal":
-        warnings.append("avg_cost_basis/days_held는 포지션이 없을 때 0이라 매수 조건에서는 의도와 다를 수 있습니다")
+        warnings.append("avg_cost_basis/days_held는 포지션이 없을 때 0이라 매수 조건에서는 의도와 다를 수 있다")
 
     def num(key, default, cast, lo, hi):
         v = spec.get(key, default)
@@ -203,24 +203,24 @@ def validate_strategy(spec: Any, available_cols: List[str]) -> Tuple[Dict[str, A
                 raise ValueError
             out[key] = v
         except (TypeError, ValueError):
-            errors.append(f"{key}: {lo}~{hi} 범위의 값이 필요합니다 (받은 값: {spec.get(key)!r})")
+            errors.append(f"{key}: {lo}~{hi} 범위의 값이 필요하다 (받은 값: {spec.get(key)!r})")
 
     num("signal_buy_qty", 1, int, 1, 1_000_000)
     sell_mode = spec.get("sell_mode", "pct" if out["sell_signal"] else "fixed")
     if sell_mode not in ("fixed", "pct"):
-        errors.append("sell_mode: fixed 또는 pct만 가능합니다")
+        errors.append("sell_mode: fixed 또는 pct만 가능하다")
     out["sell_mode"] = sell_mode
     num("sell_qty", 1, int, 1, 1_000_000)
     num("sell_pct", 1.0, float, 0.01, 1.0)
     out["allow_short"] = bool(spec.get("allow_short", False))
     if out["allow_short"] and sell_mode == "pct":
         out["sell_mode"] = "fixed"
-        warnings.append("공매도 허용 시 pct 매도는 쓸 수 없어 fixed로 바꿨습니다")
+        warnings.append("공매도 허용 시 pct 매도는 쓸 수 없어 fixed로 바꿨다")
 
     if buy_mode in ("dca", "signal+dca"):
         freq = spec.get("dca_freq", "weekly")
         if freq not in ("weekly", "biweekly", "monthly"):
-            errors.append("dca_freq: weekly, biweekly, monthly 중 하나여야 합니다")
+            errors.append("dca_freq: weekly, biweekly, monthly 중 하나여야 한다")
         out["dca_freq"] = freq
         out["dca_use_amount"] = bool(spec.get("dca_use_amount", "dca_amount" in spec))
         if out["dca_use_amount"]:
@@ -235,9 +235,9 @@ def validate_strategy(spec: Any, available_cols: List[str]) -> Tuple[Dict[str, A
 STRATEGY_READ_ONLY_TOOLS = {"get_strategy_columns", "get_current_strategy"}
 
 STRATEGY_SYSTEM_RULES = """[전략 생성 규칙]
-1. 사용자가 전략을 만들거나 바꿔 달라고 하면 텍스트로 설명만 하지 말고 propose_strategy를 호출하세요.
-2. 컬럼 이름이 확실하지 않으면 먼저 get_strategy_columns를 호출하세요. 없는 컬럼을 지어내지 마세요.
-3. 기존 전략을 일부만 바꾸라는 요청이면 get_current_strategy로 현재 전략을 읽은 뒤 수정본 전체를 제안하세요.
+1. 사용자가 전략을 만들거나 바꿔 달라고 하면 텍스트로 설명만 하지 말고 propose_strategy를 호출한다.
+2. 컬럼 이름이 확실하지 않으면 먼저 get_strategy_columns를 호출한다. 없는 컬럼을 지어내지 않는다.
+3. 기존 전략을 일부만 바꾸라는 요청이면 get_current_strategy로 현재 전략을 읽은 뒤 수정본 전체를 제안한다.
 4. strategy_json 형식:
    {"name": "...", "buy_mode": "signal|dca|signal+dca",
     "buy_signal": {"logic": "AND|OR", "conditions": [조건...]},
@@ -252,15 +252,15 @@ STRATEGY_SYSTEM_RULES = """[전략 생성 규칙]
       볼린저 하단 근처 = Close <= bb_lower × 1.02)
    - {"type": "price_cross_above" | "price_cross_below", "col_a": "ma5", "col_b": "ma20"}
    - {"type": "holding_days", "threshold_days": 30}   (매도 조건 전용, 매수 후 n일 경과)
-   - 어느 조건에나 "min_consec": n (n일 연속), "gate_rules": [추가 조건] (AND) 을 붙일 수 있습니다.
-   - avg_cost_basis(평균 단가)와 days_held(보유 일수)는 포지션에 따라 바뀌는 컬럼으로, 매도 조건에 씁니다.
-   - 'X% 수익 시 매도', 'Y% 손실 시 손절'은 avg_cost_basis와 col_b_mult로 표현하세요.
-   - '근처', '부근'처럼 모호한 표현은 적당한 배수(예: 2%)를 고르고 summary에 그 값을 밝히세요.
-5. 매매는 신호 다음 날 시가에 체결되고 수수료·매도세가 반영된다는 점을 염두에 두세요.
-6. 사용자가 결과를 바로 보고 싶어 하면 run_backtest를 true로 두세요.
-7. 백테스트 결과에 대한 질문에는 도구 없이 텍스트로 답하세요. 결과가 좋아 보여도 과최적화와
-   투자 비중을 함께 언급하세요. 투자 권유는 하지 마세요.
-8. 한국어로 답하세요.
+   - 어느 조건에나 "min_consec": n (n일 연속), "gate_rules": [추가 조건] (AND) 을 붙일 수 있다.
+   - avg_cost_basis(평균 단가)와 days_held(보유 일수)는 포지션에 따라 바뀌는 컬럼으로, 매도 조건에 쓴다.
+   - 'X% 수익 시 매도', 'Y% 손실 시 손절'은 avg_cost_basis와 col_b_mult로 표현한다.
+   - '근처', '부근'처럼 모호한 표현은 적당한 배수(예: 2%)를 고르고 summary에 그 값을 밝힌다.
+5. 매매는 신호 다음 날 시가에 체결되고 수수료·매도세가 반영된다는 점을 염두에 둔다.
+6. 사용자가 결과를 바로 보고 싶어 하면 run_backtest를 true로 둔다.
+7. 백테스트 결과에 대한 질문에는 도구 없이 텍스트로 답한다. 결과가 좋아 보여도 과최적화와
+   투자 비중을 함께 언급한다. 투자 권유는 하지 않는다.
+8. 한국어 평어체(-이다, -한다)로 답한다. 존댓말(-습니다, -요)은 쓰지 않는다.
 """
 
 
@@ -270,19 +270,19 @@ def build_strategy_tool_declarations():
     return [
         ToolSpec(
             name="get_strategy_columns",
-            description="전략 조건에 쓸 수 있는 컬럼 이름을 조회합니다. keyword를 주면 그 문자열이 들어간 컬럼만 돌려줍니다.",
+            description="전략 조건에 쓸 수 있는 컬럼 이름을 조회한다. keyword를 주면 그 문자열이 들어간 컬럼만 돌려준다.",
             parameters={"type": "object", "properties": {
                 "keyword": {"type": "string", "description": "예: rsi, ma, bollinger, inv_qty, Close"}}},
         ),
         ToolSpec(
             name="get_current_strategy",
-            description="전략 수립 화면에 지금 올라가 있는 전략 정의(JSON)를 조회합니다.",
+            description="전략 수립 화면에 지금 올라가 있는 전략 정의(JSON)를 조회한다.",
             parameters={"type": "object", "properties": {}},
         ),
         ToolSpec(
             name="propose_strategy",
-            description=("전략 정의를 제안합니다. 사용자가 승인하면 전략 수립 화면의 전략을 이 정의로 바꿉니다. "
-                         "strategy_json은 시스템 규칙의 형식을 따르는 JSON 문자열입니다."),
+            description=("전략 정의를 제안한다. 사용자가 승인하면 전략 수립 화면의 전략을 이 정의로 바꾼다. "
+                         "strategy_json은 시스템 규칙의 형식을 따르는 JSON 문자열이다."),
             parameters={"type": "object", "properties": {
                 "strategy_json": {"type": "string", "description": "전략 정의 JSON 문자열"},
                 "summary": {"type": "string", "description": "이 전략의 의도와 한계를 2~3문장으로"},
@@ -304,7 +304,7 @@ def column_catalog(available_cols: List[str], keyword: Optional[str] = None, lim
     return {
         "success": True,
         "columns": base[:limit],
-        "note": ("모든 숫자 컬럼에는 파생 컬럼이 있습니다: " + ", ".join(DERIVED_SUFFIXES)
+        "note": ("모든 숫자 컬럼에는 파생 컬럼이 있다: " + ", ".join(DERIVED_SUFFIXES)
                  + " (예: Close_q3 = 최근 100일 종가의 3사분위, rsi14_mean = 100일 평균). "
                  "avg_cost_basis = 평균 단가, days_held = 보유 일수."),
     }
@@ -314,9 +314,9 @@ def describe_strategy_action(tool_name: str, args: Dict[str, Any], available_col
     if tool_name != "propose_strategy":
         return tool_name
     spec, errors, warnings = validate_strategy(args.get("strategy_json", ""), available_cols)
-    text = "전략 수립 화면의 전략을 아래 내용으로 바꿉니다\n\n" + describe_strategy(spec)
+    text = "전략 수립 화면의 전략을 아래 내용으로 바꾼다\n\n" + describe_strategy(spec)
     if args.get("run_backtest"):
-        text += "\n\n적용 후 바로 백테스트를 실행합니다."
+        text += "\n\n적용 후 바로 백테스트를 실행한다."
     if warnings:
         text += "\n\n" + " / ".join(warnings)
     return text
@@ -352,7 +352,7 @@ def create_strategy_tool_executor(available_cols: List[str], state: Any,
             if errors:
                 return {"success": False, "errors": errors, "message": "전략 검증 실패: " + "; ".join(errors)}
             apply_strategy(state, spec, bool(args.get("run_backtest")), sidebar_keys)
-            msg = f"'{spec['name']}' 전략을 적용했습니다"
+            msg = f"'{spec['name']}' 전략을 적용했다"
             if args.get("run_backtest"):
                 msg += " (백테스트 실행 중)"
             return {"success": True, "message": msg, "warnings": warnings, "state_changed": True}

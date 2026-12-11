@@ -81,7 +81,7 @@ def build_screener_tool_declarations():
 
 
 _SCREENER_TOOL_SPECS = [{'name': 'set_filter',
-  'description': '스크리너 필터의 min/max 값을 설정합니다. 이미 존재하는 필터의 범위를 변경할 때 사용합니다.',
+  'description': '스크리너 필터의 min/max 값을 설정한다. 이미 존재하는 필터의 범위를 변경할 때 사용한다.',
   'parameters': {'type': 'object',
                  'properties': {'min_value': {'type': 'number', 'description': '필터 최소값. 생략 시 기존값 유지.'},
                                 'max_value': {'type': 'number', 'description': '필터 최대값. 생략 시 기존값 유지.'},
@@ -90,7 +90,7 @@ _SCREENER_TOOL_SPECS = [{'name': 'set_filter',
                                                              'Volume)'}},
                  'required': ['indicator']}},
  {'name': 'add_filter',
-  'description': '새로운 스크리너 필터를 추가합니다. 아직 필터 목록에 없는 지표에 조건을 추가할 때 사용합니다.',
+  'description': '새로운 스크리너 필터를 추가한다. 아직 필터 목록에 없는 지표에 조건을 추가할 때 사용한다.',
   'parameters': {'type': 'object',
                  'properties': {'min_value': {'type': 'number', 'description': '필터 최소값'},
                                 'max_value': {'type': 'number', 'description': '필터 최대값'},
@@ -98,28 +98,28 @@ _SCREENER_TOOL_SPECS = [{'name': 'set_filter',
                                               'description': '지표 ID (예: RSI_14, Pct_Change_5D, BB_pctb)'}},
                  'required': ['indicator', 'min_value', 'max_value']}},
  {'name': 'remove_filter',
-  'description': '스크리너에서 특정 필터를 제거합니다.',
+  'description': '스크리너에서 특정 필터를 제거한다.',
   'parameters': {'type': 'object',
                  'properties': {'indicator': {'type': 'string', 'description': '제거할 지표 ID'}},
                  'required': ['indicator']}},
  {'name': 'toggle_filter',
-  'description': '필터를 활성화하거나 비활성화합니다.',
+  'description': '필터를 활성화하거나 비활성화한다.',
   'parameters': {'type': 'object',
                  'properties': {'active': {'type': 'boolean', 'description': 'True면 활성화, False면 비활성화'},
                                 'indicator': {'type': 'string', 'description': '지표 ID'}},
                  'required': ['indicator', 'active']}},
  {'name': 'get_current_filters',
-  'description': '현재 설정된 모든 필터와 그 상태(활성/비활성, min/max)를 조회합니다.',
+  'description': '현재 설정된 모든 필터와 그 상태(활성/비활성, min/max)를 조회한다.',
   'parameters': {'type': 'object', 'properties': {}}},
  {'name': 'get_available_indicators',
-  'description': '필터로 사용할 수 있는 지표 목록을 조회합니다.',
+  'description': '필터로 사용할 수 있는 지표 목록을 조회한다.',
   'parameters': {'type': 'object', 'properties': {}}},
  {'name': 'get_screener_results',
-  'description': '현재 필터 설정으로 스크리닝된 결과를 조회합니다.',
+  'description': '현재 필터 설정으로 스크리닝된 결과를 조회한다.',
   'parameters': {'type': 'object',
                  'properties': {'top_n': {'type': 'integer', 'description': '상위 N개 종목만 반환 (기본값: 10)'}}}},
  {'name': 'add_to_watchlist',
-  'description': '종목을 관심 목록에 추가합니다. 종목 코드 리스트와 목록 이름을 받습니다. 목록이 없으면 자동 생성됩니다.',
+  'description': '종목을 관심 목록에 추가한다. 종목 코드 리스트와 목록 이름을 받는다. 목록이 없으면 자동 생성된다.',
   'parameters': {'type': 'object',
                  'properties': {'watchlist_name': {'type': 'string',
                                                    'description': "관심 목록 이름 (예: '방산주', '에너지', '내 관심종목')"},
@@ -128,17 +128,17 @@ _SCREENER_TOOL_SPECS = [{'name': 'set_filter',
                                                                "'005930,000660,035420')"}},
                  'required': ['watchlist_name', 'stock_codes']}},
  {'name': 'list_watchlists',
-  'description': '저장된 모든 관심 목록과 포함 종목을 조회합니다.',
+  'description': '저장된 모든 관심 목록과 포함 종목을 조회한다.',
   'parameters': {'type': 'object', 'properties': {}}},
  {'name': 'remove_from_watchlist',
-  'description': '관심 목록에서 특정 종목을 제거하거나, 관심 목록 자체를 삭제합니다.',
+  'description': '관심 목록에서 특정 종목을 제거하거나, 관심 목록 자체를 삭제한다.',
   'parameters': {'type': 'object',
                  'properties': {'watchlist_name': {'type': 'string', 'description': '관심 목록 이름'},
                                 'stock_codes': {'type': 'string',
-                                                'description': '제거할 종목 코드 (쉼표 구분). 비우면 목록 자체를 삭제합니다.'}},
+                                                'description': '제거할 종목 코드 (쉼표 구분). 비우면 목록 자체를 삭제한다.'}},
                  'required': ['watchlist_name']}},
  {'name': 'classify_by_sector',
-  'description': '스냅샷의 모든 종목을 섹터(업종)별로 분류하여 관심 목록을 자동 생성합니다. 기존 관심 목록을 모두 삭제하고 섹터별로 새 관심 목록을 만듭니다.',
+  'description': '스냅샷의 모든 종목을 섹터(업종)별로 분류하여 관심 목록을 자동 생성한다. 기존 관심 목록을 모두 삭제하고 섹터별로 새 관심 목록을 만든다.',
   'parameters': {'type': 'object',
                  'properties': {'clear_existing': {'type': 'boolean',
                                                    'description': 'True이면 기존 관심 목록을 모두 삭제 후 생성 (기본값: '
@@ -203,7 +203,7 @@ def _execute_screener_tool(tool_name: str, args: dict, snapshot_df: pd.DataFrame
         if not found:
             return {
                 "success": False,
-                "message": f"'{indicator}' 필터가 존재하지 않습니다. add_filter를 사용하세요.",
+                "message": f"'{indicator}' 필터가 존재하지 않는다. add_filter를 써야 한다.",
                 "state_changed": False,
             }
 
@@ -212,7 +212,7 @@ def _execute_screener_tool(tool_name: str, args: dict, snapshot_df: pd.DataFrame
         label = INDICATOR_LABELS.get(indicator, indicator)
         return {
             "success": True,
-            "message": f"{label} 필터를 {f['min']:.2f} ~ {f['max']:.2f} 로 설정했습니다.",
+            "message": f"{label} 필터를 {f['min']:.2f} ~ {f['max']:.2f} 로 설정했다.",
             "state_changed": True,
         }
 
@@ -232,7 +232,7 @@ def _execute_screener_tool(tool_name: str, args: dict, snapshot_df: pd.DataFrame
                 label = INDICATOR_LABELS.get(indicator, indicator)
                 return {
                     "success": True,
-                    "message": f"기존 {label} 필터를 {min_val:.2f} ~ {max_val:.2f} 로 업데이트했습니다.",
+                    "message": f"기존 {label} 필터를 {min_val:.2f} ~ {max_val:.2f} 로 업데이트했다.",
                     "state_changed": True,
                 }
 
@@ -242,7 +242,7 @@ def _execute_screener_tool(tool_name: str, args: dict, snapshot_df: pd.DataFrame
                          if c not in ("Name", "Code", "Snapshot_Date", "Date", "Change")]
             return {
                 "success": False,
-                "message": f"'{indicator}' 지표가 데이터에 없습니다. 사용 가능: {', '.join(available[:10])}",
+                "message": f"'{indicator}' 지표가 데이터에 없다. 사용 가능: {', '.join(available[:10])}",
                 "state_changed": False,
             }
 
@@ -261,7 +261,7 @@ def _execute_screener_tool(tool_name: str, args: dict, snapshot_df: pd.DataFrame
         _save_filters()
         return {
             "success": True,
-            "message": f"{label} 필터를 추가했습니다. ({min_val:.2f} ~ {max_val:.2f})",
+            "message": f"{label} 필터를 추가했다. ({min_val:.2f} ~ {max_val:.2f})",
             "state_changed": True,
         }
 
@@ -273,7 +273,7 @@ def _execute_screener_tool(tool_name: str, args: dict, snapshot_df: pd.DataFrame
         if len(st.session_state.screener_filters) == original_len:
             return {
                 "success": False,
-                "message": f"'{indicator}' 필터를 찾을 수 없습니다.",
+                "message": f"'{indicator}' 필터를 찾을 수 없다.",
                 "state_changed": False,
             }
 
@@ -282,7 +282,7 @@ def _execute_screener_tool(tool_name: str, args: dict, snapshot_df: pd.DataFrame
         label = INDICATOR_LABELS.get(indicator, indicator)
         return {
             "success": True,
-            "message": f"{label} 필터를 제거했습니다.",
+            "message": f"{label} 필터를 제거했다.",
             "state_changed": True,
         }
 
@@ -298,12 +298,12 @@ def _execute_screener_tool(tool_name: str, args: dict, snapshot_df: pd.DataFrame
                 status = "활성화" if active else "비활성화"
                 return {
                     "success": True,
-                    "message": f"{label} 필터를 {status}했습니다.",
+                    "message": f"{label} 필터를 {status}했다.",
                     "state_changed": True,
                 }
         return {
             "success": False,
-            "message": f"'{indicator}' 필터를 찾을 수 없습니다.",
+            "message": f"'{indicator}' 필터를 찾을 수 없다.",
             "state_changed": False,
         }
 
@@ -311,7 +311,7 @@ def _execute_screener_tool(tool_name: str, args: dict, snapshot_df: pd.DataFrame
         if not filters:
             return {
                 "success": True,
-                "message": "설정된 필터가 없습니다.",
+                "message": "설정된 필터가 없다.",
                 "filters": [],
                 "state_changed": False,
             }
@@ -331,7 +331,7 @@ def _execute_screener_tool(tool_name: str, args: dict, snapshot_df: pd.DataFrame
         if snapshot_df is None:
             return {
                 "success": False,
-                "message": "스냅샷 데이터가 로드되지 않았습니다.",
+                "message": "스냅샷 데이터가 로드되지 않았다.",
                 "state_changed": False,
             }
         available = [
@@ -354,7 +354,7 @@ def _execute_screener_tool(tool_name: str, args: dict, snapshot_df: pd.DataFrame
         if snapshot_df is None or snapshot_df.empty:
             return {
                 "success": False,
-                "message": "스냅샷 데이터가 없습니다.",
+                "message": "스냅샷 데이터가 없다.",
                 "state_changed": False,
             }
 
@@ -373,7 +373,7 @@ def _execute_screener_tool(tool_name: str, args: dict, snapshot_df: pd.DataFrame
         if result_df.empty:
             return {
                 "success": True,
-                "message": f"조건을 만족하는 종목이 없습니다. (전체 {total}개 중 0개 통과)",
+                "message": f"조건을 만족하는 종목이 없다. (전체 {total}개 중 0개 통과)",
                 "stocks": [],
                 "state_changed": False,
             }
@@ -455,11 +455,11 @@ def _tool_add_to_watchlist(args: dict, snapshot_df: pd.DataFrame) -> dict:
     codes_raw = args.get("stock_codes", "")
 
     if not wl_name:
-        return {"success": False, "message": "관심 목록 이름이 필요합니다.", "state_changed": False}
+        return {"success": False, "message": "관심 목록 이름이 필요하다.", "state_changed": False}
 
     codes = [c.strip() for c in codes_raw.split(",") if c.strip()]
     if not codes:
-        return {"success": False, "message": "추가할 종목 코드가 필요합니다.", "state_changed": False}
+        return {"success": False, "message": "추가할 종목 코드가 필요하다.", "state_changed": False}
 
     watchlists = _load_watchlists()
     existing = watchlists.get(wl_name, [])
@@ -498,7 +498,7 @@ def _tool_add_to_watchlist(args: dict, snapshot_df: pd.DataFrame) -> dict:
         }
     return {
         "success": True,
-        "message": f"'{wl_name}' 목록에 이미 모든 종목이 포함되어 있습니다.",
+        "message": f"'{wl_name}' 목록에 이미 모든 종목이 포함되어 있다.",
         "state_changed": False,
     }
 
@@ -507,7 +507,7 @@ def _tool_list_watchlists() -> dict:
     """저장된 관심 목록 조회."""
     watchlists = _load_watchlists()
     if not watchlists:
-        return {"success": True, "message": "저장된 관심 목록이 없습니다.", "state_changed": False}
+        return {"success": True, "message": "저장된 관심 목록이 없다.", "state_changed": False}
 
     lines = []
     for name, stocks in watchlists.items():
@@ -528,11 +528,11 @@ def _tool_remove_from_watchlist(args: dict) -> dict:
     codes_raw = args.get("stock_codes", "")
 
     if not wl_name:
-        return {"success": False, "message": "관심 목록 이름이 필요합니다.", "state_changed": False}
+        return {"success": False, "message": "관심 목록 이름이 필요하다.", "state_changed": False}
 
     watchlists = _load_watchlists()
     if wl_name not in watchlists:
-        return {"success": False, "message": f"'{wl_name}' 관심 목록을 찾을 수 없습니다.", "state_changed": False}
+        return {"success": False, "message": f"'{wl_name}' 관심 목록을 찾을 수 없다.", "state_changed": False}
 
     if not codes_raw or not codes_raw.strip():
         # 목록 자체 삭제
@@ -540,7 +540,7 @@ def _tool_remove_from_watchlist(args: dict) -> dict:
         _save_watchlists(watchlists)
         return {
             "success": True,
-            "message": f"'{wl_name}' 관심 목록을 삭제했습니다.",
+            "message": f"'{wl_name}' 관심 목록을 삭제했다.",
             "state_changed": True,
         }
 
@@ -561,12 +561,12 @@ def _tool_remove_from_watchlist(args: dict) -> dict:
 def _tool_classify_by_sector(args: dict, snapshot_df: pd.DataFrame) -> dict:
     """스냅샷 종목을 섹터별로 분류하여 관심 목록 일괄 생성."""
     if snapshot_df is None or snapshot_df.empty:
-        return {"success": False, "message": "스냅샷 데이터가 없습니다.", "state_changed": False}
+        return {"success": False, "message": "스냅샷 데이터가 없다.", "state_changed": False}
 
     if "Sector" not in snapshot_df.columns or snapshot_df["Sector"].isna().all():
         return {
             "success": False,
-            "message": "스냅샷에 섹터(Sector) 데이터가 없습니다. 스냅샷을 갱신해 주세요.",
+            "message": "스냅샷에 섹터(Sector) 데이터가 없다. 스냅샷을 갱신해야 한다.",
             "state_changed": False,
         }
 
@@ -603,7 +603,7 @@ def _tool_classify_by_sector(args: dict, snapshot_df: pd.DataFrame) -> dict:
     return {
         "success": True,
         "message": (
-            f"{len(sector_groups)}개 섹터로 분류하여 관심 목록을 생성했습니다.\n\n{summary}"
+            f"{len(sector_groups)}개 섹터로 분류하여 관심 목록을 생성했다.\n\n{summary}"
         ),
         "state_changed": True,
     }

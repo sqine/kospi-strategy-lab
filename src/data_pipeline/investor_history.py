@@ -31,7 +31,7 @@ def _krx():
     from dotenv import load_dotenv
     load_dotenv()
     if not (os.getenv("KRX_ID") and os.getenv("KRX_PW")):
-        raise RuntimeError("KRX 로그인 정보가 없습니다. .env에 KRX_ID와 KRX_PW를 넣으세요 (data.krx.co.kr 계정).")
+        raise RuntimeError("KRX 로그인 정보가 없다. .env에 KRX_ID와 KRX_PW를 넣어야 한다 (data.krx.co.kr 계정).")
     from pykrx import stock
     return stock
 

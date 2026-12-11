@@ -66,11 +66,11 @@ READ_ONLY_TOOLS = {"get_current_filters", "get_available_indicators", "get_scree
 
 SCREENER_SYSTEM_RULES = (
     "[중요 규칙]\n"
-    "1. 사용자가 필터 설정, 변경, 추가, 삭제, 스크리닝을 요청하면 반드시 tool을 호출하세요.\n"
-    "2. 텍스트로 '이렇게 하면 됩니다'라고 설명하지 말고, 직접 tool을 호출하세요.\n"
-    "3. 필터를 변경한 후에는 get_screener_results를 호출하여 결과를 확인하세요.\n"
-    "4. 일반 분석 질문에는 텍스트로 답변하세요.\n"
-    "5. 한국어로 답변해 주세요.\n"
+    "1. 사용자가 필터 설정, 변경, 추가, 삭제, 스크리닝을 요청하면 반드시 tool을 호출한다.\n"
+    "2. 텍스트로 '이렇게 하면 된다'라고 설명하지 말고, 직접 tool을 호출한다.\n"
+    "3. 필터를 변경한 후에는 get_screener_results를 호출하여 결과를 확인한다.\n"
+    "4. 일반 분석 질문에는 텍스트로 답한다.\n"
+    "5. 한국어 평어체(-이다, -한다)로 답한다. 존댓말(-습니다, -요)은 쓰지 않는다.\n"
 )
 
 
@@ -90,7 +90,7 @@ class ToolAgent(Agent):
         self.validator = validator   # (tool_name, args) -> list of error strings
 
     def system_prompt(self) -> str:
-        return f"당신은 투자 전략 분석가 {self.name}입니다. 역할: {self.role}\n\n{self.system_rules}"
+        return f"너는 투자 전략 분석가 {self.name}이다. 역할: {self.role}\n\n{self.system_rules}"
 
     def propose_actions(self, context, query, history=None):
         """
@@ -100,7 +100,7 @@ class ToolAgent(Agent):
         and are never shown to the user.
         """
         if not self.provider:
-            return {"response": f"[{self.name}] AI가 꺼져 있습니다. 설정 페이지에서 모델과 API 키를 확인하세요.",
+            return {"response": f"[{self.name}] AI가 꺼져 있다. 설정 페이지에서 모델과 API 키를 확인해야 한다.",
                     "pending_actions": [], "auto_results": [], "contents": None}
 
         messages = [{"role": "user", "content": self._build_prompt(context, query, history or [])}]
@@ -112,7 +112,7 @@ class ToolAgent(Agent):
                 return {"response": f"AI 응답 생성 중 오류: {e}", "pending_actions": [],
                         "auto_results": auto_results, "contents": None}
             if not reply.tool_calls:
-                return {"response": reply.text or "응답을 생성할 수 없습니다.", "pending_actions": [],
+                return {"response": reply.text or "응답을 생성할 수 없다.", "pending_actions": [],
                         "auto_results": auto_results, "contents": None}
 
             writes = [c for c in reply.tool_calls if c.name not in self.read_only_tools]
@@ -131,7 +131,7 @@ class ToolAgent(Agent):
             if writes and (not any(errors.values()) or last_round):
                 valid = [c for c in writes if not errors[c.id]]
                 if not valid:
-                    msg = "제안한 내용이 검증을 통과하지 못했습니다:\n" + "\n".join(
+                    msg = "제안한 내용이 검증을 통과하지 못했다:\n" + "\n".join(
                         f"- {e}" for errs in errors.values() for e in errs)
                     return {"response": (reply.text + "\n\n" if reply.text else "") + msg, "pending_actions": [],
                             "auto_results": auto_results, "contents": None}
@@ -151,9 +151,9 @@ class ToolAgent(Agent):
             messages.extend(reads_done)
             for c in writes:
                 messages.append(tool_message(c, {"success": False, "errors": errors[c.id],
-                                                 "message": "검증 실패. 오류를 고쳐 다시 제안하세요."}))
+                                                 "message": "검증 실패. 오류를 고쳐 다시 제안한다."}))
 
-        return {"response": "도구 호출 횟수가 초과되었습니다.", "pending_actions": [],
+        return {"response": "도구 호출 횟수가 초과되었다.", "pending_actions": [],
                 "auto_results": auto_results, "contents": None}
 
     def execute_pending(self, pending_actions, contents):

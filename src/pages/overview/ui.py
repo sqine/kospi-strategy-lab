@@ -208,7 +208,7 @@ def _render_sync_section(
             disabled=True,
             key=f"{section_key}_sync_btn",
         )
-        st.info("대상 항목이 없습니다.")
+        st.info("대상 항목이 없다.")
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -683,7 +683,7 @@ def render_overview_page():
         code_col="코드",
         run_sync_fn=_run_investor_sync_smart,
         per_item_sec=60.0,
-        extra_time_msg="수급 데이터는 KIS API를 통해 수집하며, 기간이 길수록 오래 걸립니다.",
+        extra_time_msg="수급 데이터는 KIS API를 통해 수집하며, 기간이 길수록 오래 걸린다.",
     )
 
     st.divider()
@@ -725,7 +725,7 @@ def render_overview_page():
             per_item_sec=5.0,
         )
     else:
-        st.info("macro_settings.json에 설정된 활성 지표가 없습니다.")
+        st.info("macro_settings.json에 설정된 활성 지표가 없다.")
 
     st.divider()
 
@@ -751,8 +751,8 @@ def _render_quality_section():
     from src.shared.constants.paths import OHLCV_DIR
 
     st.subheader("데이터 품질 점검")
-    st.write("저장된 가격 파일을 점검합니다. 오류는 백테스트 결과를 틀리게 만들고, 주의 항목은 확인이 필요합니다. "
-             "'다른 출처의 행'과 '장중 저장된 마지막 행'은 위의 OHLCV 업데이트를 실행하면 최근 며칠을 다시 받아 바로잡습니다.")
+    st.write("저장된 가격 파일을 점검한다. 오류는 백테스트 결과를 틀리게 만들고, 주의 항목은 확인이 필요하다. "
+             "'다른 출처의 행'과 '장중 저장된 마지막 행'은 위의 OHLCV 업데이트를 실행하면 최근 며칠을 다시 받아 바로잡는다.")
     if st.button("점검 실행", key="quality_run"):
         kospi = load_macro_data("KOSPI")
         calendar = pd.to_datetime(kospi.index) if kospi is not None and get_macro_col(kospi) else None
@@ -765,7 +765,7 @@ def _render_quality_section():
         return
     report, n_files = st.session_state["quality_report"]
     if report.empty:
-        st.write(f"{n_files}개 파일에서 문제가 발견되지 않았습니다.")
+        st.write(f"{n_files}개 파일에서 문제가 발견되지 않았다.")
         return
     order = {"error": 0, "warning": 1, "info": 2}
     summary = (report.groupby(["level", "check"])

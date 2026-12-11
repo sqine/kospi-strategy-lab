@@ -285,7 +285,7 @@ def provider_status(config: Optional[Dict[str, Any]] = None) -> str:
     meta = PROVIDERS.get(config.get("provider", "gemini"), {})
     env = meta.get("env")
     if env is None:
-        return f"키가 필요 없습니다. 서버 주소: {config.get('base_url') or meta.get('base_url')}"
+        return f"키가 필요 없다. 서버 주소: {config.get('base_url') or meta.get('base_url')}"
     from dotenv import load_dotenv
     load_dotenv()
-    return f"{env} {'설정됨' if os.getenv(env) else '없음 (.env에 추가하세요)'}"
+    return f"{env} {'설정됨' if os.getenv(env) else '없음 (.env에 추가해야 한다)'}"

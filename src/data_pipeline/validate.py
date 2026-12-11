@@ -34,13 +34,13 @@ def check_ohlcv(df: pd.DataFrame, calendar: Optional[pd.DatetimeIndex] = None,
     """
     issues: List[Dict] = []
     if df is None or df.empty:
-        return [{"level": "error", "check": "empty", "count": 0, "message": "데이터가 없습니다", "dates": []}]
+        return [{"level": "error", "check": "empty", "count": 0, "message": "데이터가 없다", "dates": []}]
 
     idx = pd.to_datetime(df.index)
     if idx.has_duplicates:
-        issues.append(_issue("error", "duplicate_dates", idx[idx.duplicated()], "같은 날짜가 여러 번 있습니다"))
+        issues.append(_issue("error", "duplicate_dates", idx[idx.duplicated()], "같은 날짜가 여러 번 있다"))
     if not idx.is_monotonic_increasing:
-        issues.append(_issue("warning", "unsorted", idx[:1], "날짜 순서가 정렬되어 있지 않습니다"))
+        issues.append(_issue("warning", "unsorted", idx[:1], "날짜 순서가 정렬되어 있지 않다"))
     df = df.copy()
     df.index = idx
     df = df[~df.index.duplicated()].sort_index()
@@ -50,9 +50,9 @@ def check_ohlcv(df: pd.DataFrame, calendar: Optional[pd.DatetimeIndex] = None,
     halted = bad & (px["Close"] > 0) & (df.get("Volume", pd.Series(0, index=df.index)).fillna(0) <= 0)
     if halted.any():
         issues.append(_issue("warning", "halt_rows", df.index[halted],
-                             "시가·고가·저가가 0이고 거래량이 0인 날 (거래정지). 백테스트에서는 체결하지 않습니다"))
+                             "시가·고가·저가가 0이고 거래량이 0인 날 (거래정지). 백테스트에서는 체결하지 않는다"))
     if (bad & ~halted).any():
-        issues.append(_issue("error", "bad_price", df.index[bad & ~halted], "가격이 비어 있거나 0 이하입니다"))
+        issues.append(_issue("error", "bad_price", df.index[bad & ~halted], "가격이 비어 있거나 0 이하이다"))
 
     ok = ~bad
     body_hi = px[["Open", "Close"]].max(axis=1)
@@ -62,16 +62,16 @@ def check_ohlcv(df: pd.DataFrame, calendar: Optional[pd.DatetimeIndex] = None,
     rounding = ok & (gap > 1e-9) & ~impossible
     if impossible.any():
         issues.append(_issue("error", "impossible_bar", df.index[impossible],
-                             "고가 < 시가·종가 이거나 저가 > 시가·종가인 봉이 있습니다"))
+                             "고가 < 시가·종가 이거나 저가 > 시가·종가인 봉이 있다"))
     if rounding.any():
         issues.append(_issue("info", "adjustment_rounding", df.index[rounding],
-                             "수정주가 반올림으로 고가·저가가 시가·종가를 1틱 이내로 벗어납니다 (백테스트 전에 보정됨)"))
+                             "수정주가 반올림으로 고가·저가가 시가·종가를 1틱 이내로 벗어난다 (백테스트 전에 보정됨)"))
 
     ret = px["Close"].pct_change()
     jumps = ret.abs() > PRICE_LIMIT + 0.005
     if jumps.any():
         issues.append(_issue("error", "beyond_price_limit", df.index[jumps.fillna(False)],
-                             "하루 등락이 ±30% 가격제한폭을 넘습니다. 수정주가가 섞였거나 액면분할이 반영되지 않았을 수 있습니다"))
+                             "하루 등락이 ±30% 가격제한폭을 넘는다. 수정주가가 섞였거나 액면분할이 반영되지 않았을 수 있다"))
 
     if "Volume" in df.columns:
         zero = (df["Volume"].fillna(0) <= 0) & ok
@@ -83,18 +83,18 @@ def check_ohlcv(df: pd.DataFrame, calendar: Optional[pd.DatetimeIndex] = None,
         cal = cal[(cal >= df.index.min()) & (cal <= df.index.max())]
         missing = cal.difference(df.index)
         if len(missing):
-            issues.append(_issue("warning", "missing_days", missing, "지수에는 있는데 이 종목에는 없는 거래일입니다"))
+            issues.append(_issue("warning", "missing_days", missing, "지수에는 있는데 이 종목에는 없는 거래일이다"))
         extra = df.index.difference(pd.DatetimeIndex(calendar))
         extra = extra[extra <= pd.DatetimeIndex(calendar).max()]
         if len(extra):
-            issues.append(_issue("warning", "extra_days", extra, "지수에는 없는 날짜의 행입니다"))
+            issues.append(_issue("warning", "extra_days", extra, "지수에는 없는 날짜의 행이다"))
 
     for col in ("Code", "Name"):
         if col in df.columns:
             na = df[col].isna()
             if na.any() and not na.all():
                 issues.append(_issue("warning", "mixed_source", df.index[na],
-                                     f"일부 행에만 {col} 정보가 없습니다. 다른 경로로 받은 데이터가 섞였을 수 있습니다"))
+                                     f"일부 행에만 {col} 정보가 없다. 다른 경로로 받은 데이터가 섞였을 수 있다"))
                 break
 
     if "Change" in df.columns:
@@ -102,13 +102,13 @@ def check_ohlcv(df: pd.DataFrame, calendar: Optional[pd.DatetimeIndex] = None,
         mism = ok & chg.notna() & ret.notna() & ((chg - ret).abs() > 1e-4)
         if mism.any():
             issues.append(_issue("info", "change_mismatch", df.index[mism],
-                                 "Change 컬럼이 종가 변화율과 다릅니다 (원천 데이터의 기준가 차이일 수 있음)"))
+                                 "Change 컬럼이 종가 변화율과 다르다 (원천 데이터의 기준가 차이일 수 있음)"))
 
     if file_mtime is not None:
         last = df.index.max()
         if last.date() == file_mtime.date() and file_mtime.time() < dt.time(15, 40):
             issues.append(_issue("warning", "intraday_last_row", df.index[-1:],
-                                 f"마지막 행({last.date()})이 장 마감 전({file_mtime:%H:%M})에 저장되어 장중 값일 수 있습니다"))
+                                 f"마지막 행({last.date()})이 장 마감 전({file_mtime:%H:%M})에 저장되어 장중 값일 수 있다"))
     return issues
 
 

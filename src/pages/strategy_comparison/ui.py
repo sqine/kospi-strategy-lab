@@ -90,7 +90,7 @@ def _simulated_features(stock: Dict, scenario: Dict) -> tuple:
     if key not in cache:
         full = load_ohlcv(stock["Code"])
         if full is None or full.empty:
-            raise ValueError("가격 데이터가 없습니다")
+            raise ValueError("가격 데이터가 없다")
         history = full.loc[:pd.Timestamp(scenario["fit_end"])]
         fit = history.loc[pd.Timestamp(scenario["fit_start"]):]
         paths, info = simulate_paths(fit, spec)
@@ -349,7 +349,7 @@ def render_strategy_comparison():
 
         all_strategies = list_strategies_with_defs()
         if not all_strategies:
-            st.warning("저장된 전략이 없습니다. '전략 수립' 페이지에서 먼저 전략을 저장해 주세요.")
+            st.warning("저장된 전략이 없다. '전략 수립' 페이지에서 먼저 전략을 저장해야 한다.")
             return
 
         selected_strat_names = st.multiselect(
@@ -410,8 +410,8 @@ def render_strategy_comparison():
                 method = st.radio(
                     "방법", ["bootstrap", "garch"], horizontal=True, key="synth_method",
                     format_func=lambda m: {"bootstrap": "블록 부트스트랩 (권장)", "garch": "GARCH-t"}[m],
-                    help="부트스트랩: 실제 거래일(수익률·갭·고저가·거래량)을 20일 안팎의 블록으로 다시 섞습니다. "
-                         "GARCH-t: 변동성 군집과 두꺼운 꼬리를 모형으로 만듭니다.",
+                    help="부트스트랩: 실제 거래일(수익률·갭·고저가·거래량)을 20일 안팎의 블록으로 다시 섞는다. "
+                         "GARCH-t: 변동성 군집과 두꺼운 꼬리를 모형으로 만든다.",
                 )
                 c1, c2 = st.columns(2)
                 synth_start = c1.date_input("과거 데이터 시작", value=data_end - timedelta(days=365 * 3), key="synth_fit_start")
@@ -420,7 +420,7 @@ def render_strategy_comparison():
                 synth_days = c3.number_input("경로 길이(거래일)", value=250, min_value=40, max_value=1000, key="synth_days",
                                              help="250 ≈ 1년")
                 n_paths = c4.number_input("경로 수", value=200, min_value=20, max_value=2000, step=20, key="synth_n_paths",
-                                          help="많을수록 분포가 안정됩니다. 200개 × 전략 수만큼 백테스트합니다.")
+                                          help="많을수록 분포가 안정된다. 200개 × 전략 수만큼 백테스트한다.")
 
                 vol_presets = {"과거와 같음 (1.0×)": 1.0, "스트레스 (1.5×)": 1.5, "고스트레스 (2.0×)": 2.0, "극단 (3.0×)": 3.0}
                 vol_label = st.selectbox("변동성", list(vol_presets) + ["커스텀"], key="synth_stress")
@@ -430,8 +430,8 @@ def render_strategy_comparison():
                 drift_presets = {"중립 (중앙값 0%/년)": 0.0, "하락 (중앙값 −15%/년)": -0.15,
                                  "상승 (중앙값 +10%/년)": 0.10, "과거 평균 그대로": None}
                 drift_label = st.selectbox("추세", list(drift_presets) + ["커스텀"], key="synth_trend",
-                                           help="경로들의 중앙값이 이 연수익률이 되도록 맞춥니다. "
-                                                "'과거 평균 그대로'는 과거 데이터 기간의 추세를 미래로 연장하므로 주의하세요.")
+                                           help="경로들의 중앙값이 이 연수익률이 되도록 맞춘다. "
+                                                "'과거 평균 그대로'는 과거 데이터 기간의 추세를 미래로 연장하므로 주의해야 한다.")
                 annual_drift = (st.slider("중앙값 연수익률(%)", -50.0, 50.0, 0.0, 1.0, key="synth_drift_custom") / 100
                                 if drift_label == "커스텀" else drift_presets[drift_label])
 
@@ -440,21 +440,21 @@ def render_strategy_comparison():
                     garch_start = st.radio("시작 변동성", ["long_run", "current"], horizontal=True, key="synth_garch_start",
                                            format_func=lambda x: {"long_run": "장기 평균", "current": "마지막 날 수준"}[x])
                 seed = st.number_input("난수 시드", value=42, min_value=0, step=1, key="synth_seed",
-                                       help="같은 시드면 같은 경로가 나옵니다.")
+                                       help="같은 시드면 같은 경로가 나온다.")
 
                 spec = SimulationSpec(method=method, n_paths=int(n_paths), n_days=int(synth_days), vol_scale=float(vol_scale),
                                       annual_drift=annual_drift, garch_start=garch_start, seed=int(seed))
                 scenarios.append({"name": spec.label(), "synthetic": True, "spec": spec,
                                   "fit_start": synth_start, "fit_end": synth_end,
                                   "start": "-", "end": "-"})
-                st.caption(f"종목마다 자기 과거 데이터로 {int(n_paths)}개 경로를 만들고, 결과는 분포(중앙값, 5~95%)로 보여줍니다.")
+                st.caption(f"종목마다 자기 과거 데이터로 {int(n_paths)}개 경로를 만들고, 결과는 분포(중앙값, 5~95%)로 보여준다.")
 
                 flow_cols = sorted({c for strat in selected_strats for c in unavailable_columns(strat["def"])})
                 if flow_cols:
-                    st.warning(f"수급 데이터는 가상 경로에 없어서 **{', '.join(flow_cols)}** 조건은 항상 거짓으로 처리됩니다.")
+                    st.warning(f"수급 데이터는 가상 경로에 없어서 **{', '.join(flow_cols)}** 조건은 항상 거짓으로 처리된다.")
 
         elif use_synthetic and not selected_stocks:
-            st.info("종목을 먼저 선택해 주세요.")
+            st.info("종목을 먼저 선택해야 한다.")
         st.divider()
 
         with st.expander("실행 파라미터", expanded=False):
@@ -462,8 +462,8 @@ def render_strategy_comparison():
             signal_buy_qty = st.number_input("기본 매수 수량 (주)", value=10, min_value=1)
             allow_short = st.toggle("공매도 허용", value=False)
             if allow_short:
-                st.caption("공매도 허용 시 pct 매도 모드 전략은 fixed로 자동 전환됩니다.")
-            st.caption("매수 수량·공매도는 전략 파일에 값이 없을 때만 쓰입니다.")
+                st.caption("공매도 허용 시 pct 매도 모드 전략은 fixed로 자동 전환된다.")
+            st.caption("매수 수량·공매도는 전략 파일에 값이 없을 때만 쓰인다.")
             execution = st.selectbox(
                 "체결 시점", ["next_open", "close"],
                 format_func=lambda e: {"next_open": "다음 날 시가 (권장)", "close": "신호 당일 종가 (낙관적)"}[e],
@@ -500,7 +500,7 @@ def render_strategy_comparison():
         stock_names = ", ".join(s["Name"] for s in selected_stocks) if selected_stocks else "없음"
         scenario_names = ", ".join(s["name"] for s in scenarios) if scenarios else "없음"
         action_context = (
-            f"**{strat_names}** 전략을 **{stock_names}** 종목에 대해 다중 시나리오 백테스트를 실행하려고 합니다.\n\n"
+            f"**{strat_names}** 전략을 **{stock_names}** 종목에 대해 다중 시나리오 백테스트를 실행하려 한다.\n\n"
             f"시나리오: `{scenario_names}`"
         )
         render_chat_page(
@@ -620,7 +620,7 @@ def render_strategy_comparison():
             kind="plotly",
             data=_cumulative_facets(results, initial_cash, color_of, dash_of).to_dict(),
             title="누적 수익률 비교",
-            comment="시나리오별로 나눴습니다. 색은 전략, 선 모양은 종목입니다. 가상 시나리오는 경로 중앙값과 5~95% 범위입니다.",
+            comment="시나리오별로 나눴다. 색은 전략, 선 모양은 종목이다. 가상 시나리오는 경로 중앙값과 5~95% 범위이다.",
             collapsible=True,
             expanded=True,
         ))
