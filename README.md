@@ -58,6 +58,20 @@ python -m src.data_pipeline.sector_generator  # sector indices from OHLCV
 
 The Screener snapshot can also be refreshed from the app (`/갱신`).
 
+Check the stored prices before trusting a backtest:
+
+```bash
+python scripts/validate_data.py    # writes data/quality/ohlcv_issues.csv
+```
+
+It flags:
+
+- bad or zero prices, impossible bars, and moves beyond the ±30% limit (a sign of mixed adjustment bases)
+- halt days, and trading days missing compared with the KOSPI index
+- rows from a different source, and a last row saved before the market closed
+
+The incremental loader re-downloads the full history when a split changes the adjustment basis. It never caches today's row before 15:40 KST.
+
 Run the app from the project root (paths are relative to it):
 
 ```bash
@@ -152,9 +166,10 @@ Engine: `src/entities/strategy/engine.py` → `backtest()`. A daily, event-loop 
    - `close`: fills at the same close the signal was computed from. Optimistic; kept for comparison.
 3. **Order of a day**: DCA buy → yesterday's pending buy → yesterday's pending sell → evaluate today's signals.
 4. **Cash**: buys are cut to the number of shares cash can pay for (including commission); a buy that can't afford one share is skipped. Short sales are not cash-limited and there is no margin model.
-5. **Costs**: commission on every fill, sell tax on every sell (see [Trading costs](#trading-costs)). Both are recorded per trade (`fee`, `tax` columns).
-6. **End of period**: an open position is closed at the last close, with costs (`SELL(FORCED)` / `COVER(FORCED)`).
-7. **Outputs**: trade log, daily portfolio value / cash / holdings, recorded signals, metrics.
+5. **Halts**: no order fills on a day with zero volume (e.g. the 2018 Samsung split halt); pending orders wait for the next trading day. Halt rows stored with zero Open/High/Low are turned into flat bars at the last close before indicators are computed.
+6. **Costs**: commission on every fill, sell tax on every sell (see [Trading costs](#trading-costs)). Both are recorded per trade (`fee`, `tax` columns).
+7. **End of period**: an open position is closed at the last close, with costs (`SELL(FORCED)` / `COVER(FORCED)`).
+8. **Outputs**: trade log, daily portfolio value / cash / holdings, recorded signals, metrics.
 
 ### Metrics
 

@@ -16,29 +16,6 @@ from src.data_pipeline.loader import (
 )
 
 
-@st.dialog("수급 데이터 없음")
-def _synthetic_investor_dialog(ticker: str, start_date, end_date, stock_name: str):
-    """수급 데이터가 없을 때 가상 데이터 생성 여부를 사용자에게 확인."""
-    st.warning(
-        f"**{stock_name}**의 수급(투자자) 데이터가 없습니다.\n\n"
-        f"조회 기간: {start_date} ~ {end_date}"
-    )
-    st.write("가상 데이터를 생성해 표시하겠습니까?")
-    st.caption("⚠️ 가상 데이터는 실제 수급 흐름과 무관하며, 차트 레이아웃 확인 용도입니다.")
-
-    col_yes, col_no = st.columns(2)
-    if col_yes.button("생성하기", type="primary", use_container_width=True):
-        from src.data_pipeline.investor_collector import generate_synthetic_investor_data
-        inv_df = generate_synthetic_investor_data(ticker, str(start_date), str(end_date))
-        if inv_df is not None:
-            st.session_state[f"synthetic_inv_{ticker}"] = inv_df
-            st.session_state[f"synthetic_inv_confirmed_{ticker}"] = True
-        st.rerun()
-    if col_no.button("닫기", use_container_width=True):
-        st.session_state[f"synthetic_inv_confirmed_{ticker}"] = False
-        st.rerun()
-
-
 def _calculate_dynamic_indicators(df, config):
     if df is None or df.empty or not config:
         return df
@@ -169,9 +146,6 @@ def render_analysis_page():
     if df is not None and start_date is not None:
         inv_df = load_investor_data(ticker)
 
-        # 가상 수급 데이터 (사용자 확인 후 생성된 경우)
-        if inv_df is None and st.session_state.get(f"synthetic_inv_confirmed_{ticker}"):
-            inv_df = st.session_state.get(f"synthetic_inv_{ticker}")
 
         # 지표는 전체 이력으로 계산한 뒤 기간을 자른다 (시작 구간 지표가 잘린 데이터로 계산되지 않도록)
         df_plot = _calculate_dynamic_indicators(df.loc[:end_date], settings["indicator_config"])
@@ -181,10 +155,8 @@ def render_analysis_page():
             df_plot = df_plot.dropna()
 
         current_inv_df = None
-        is_synthetic = False
         if inv_df is not None:
             current_inv_df = inv_df.loc[df_plot.index.min():df_plot.index.max()]
-            is_synthetic = st.session_state.get(f"synthetic_inv_confirmed_{ticker}", False) and load_investor_data(ticker) is None
 
         # 차트 생성 (채팅 안에서 렌더링)
         fig_ohlcv = create_ohlcv_chart(
@@ -271,13 +243,6 @@ def render_analysis_page():
                 expanded=True,
             ),
         ]
-
-        # 가상 수급 데이터 알림
-        if is_synthetic:
-            content_blocks.append(ContentBlock(
-                kind="markdown",
-                data="⚠️ 가상 수급 데이터가 표시되고 있습니다 (실제 데이터 아님)",
-            ))
 
         page_content = ContentPage(
             blocks=content_blocks,

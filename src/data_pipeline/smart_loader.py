@@ -96,6 +96,45 @@ def download_ohlcv(symbol: str, start: str, end: str) -> pd.DataFrame | None:
 
 # ─── 스마트 로드 (캐시 확인 → 부족분 다운로드 → 병합 저장) ─────────────────────
 
+OVERLAP_DAYS = 7            # calendar days re-downloaded before the last saved day
+BASIS_TOLERANCE = 0.002     # relative close difference that signals a new adjustment basis
+MARKET_CLOSE_KST = datetime.time(15, 40)
+
+
+def _now_kst() -> datetime.datetime:
+    return datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
+
+
+def drop_unfinished_today(df: pd.DataFrame, now: datetime.datetime | None = None) -> pd.DataFrame:
+    """Drop today's row if the KRX session has not closed yet (it would be an intraday snapshot)."""
+    if df is None or df.empty:
+        return df
+    now = now or _now_kst()
+    if df.index.max().date() == now.date() and now.time() < MARKET_CLOSE_KST:
+        return df[df.index.date != now.date()]
+    return df
+
+
+def merge_adjusted(local: pd.DataFrame, new: pd.DataFrame) -> tuple[pd.DataFrame, bool]:
+    """
+    Merge newly downloaded adjusted prices into the local history.
+    Returns (merged, basis_changed). If overlapping days disagree (a split or other
+    adjustment happened since the last download), the caller must re-download the
+    whole history instead of using `merged`.
+    """
+    overlap = local.index.intersection(new.index)
+    # the last local row may have been an intraday snapshot; compare the days before it
+    overlap = overlap[overlap < local.index.max()] if len(overlap) > 1 else overlap
+    if len(overlap):
+        a = local.loc[overlap, "Close"].astype(float)
+        b = new.loc[overlap, "Close"].astype(float)
+        if ((a - b).abs() / b.abs()).max() > BASIS_TOLERANCE:
+            return local, True
+    merged = pd.concat([local, new])
+    merged = merged[~merged.index.duplicated(keep="last")].sort_index()
+    return merged, False
+
+
 def smart_load_ohlcv(
     symbol: str,
     start_date: datetime.date,
@@ -105,47 +144,54 @@ def smart_load_ohlcv(
     save_cache: bool = True,
 ) -> pd.DataFrame | None:
     """
-    OHLCV 스마트 로드.
-    1. 로컬 parquet 확인
-    2. warmup_days 만큼 start_date를 앞당김
-    3. 부족한 구간만 다운로드
-    4. 병합 후 로컬에 저장
-    5. 요청 기간(warmup 포함) 데이터 반환
+    OHLCV smart load.
+    1. Read the local parquet.
+    2. Move start_date back by warmup_days.
+    3. Download only the missing ranges; the range after the last saved day starts
+       OVERLAP_DAYS earlier so recent rows are refreshed and the adjustment basis can
+       be checked.
+    4. If the basis changed (split etc.), re-download the full history.
+    5. Never cache today's row before the market closes.
     """
     actual_start = start_date - datetime.timedelta(days=warmup_days)
 
     local_df = _load_local(symbol)
     gaps = check_date_coverage(local_df, actual_start, end_date)
+    if local_df is not None and not local_df.empty and any(
+            pd.Timestamp(g[0]) > local_df.index.max() for g in gaps):
+        gaps = [(max(local_df.index.min(), local_df.index.max() - pd.Timedelta(days=OVERLAP_DAYS)).strftime("%Y-%m-%d"), g[1])
+                if pd.Timestamp(g[0]) > local_df.index.max() else g for g in gaps]
 
-    if gaps:
-        new_parts = []
-        for gap_start, gap_end in gaps:
-            part = download_ohlcv(symbol, gap_start, gap_end)
-            if part is not None and not part.empty:
-                new_parts.append(part)
-            time.sleep(0.3)  # API rate limit 방지
-
-        if new_parts:
-            new_df = pd.concat(new_parts)
-            if local_df is not None and not local_df.empty:
-                merged = pd.concat([local_df, new_df])
-                merged = merged[~merged.index.duplicated(keep="last")]
-                merged = merged.sort_index()
-            else:
-                merged = new_df.sort_index()
-                merged["Code"] = symbol
-
-            if save_cache:
-                os.makedirs(OHLCV_DIR, exist_ok=True)
-                merged.to_parquet(_parquet_path(symbol))
-
-            return merged.loc[str(actual_start):str(end_date)]
-        elif local_df is not None:
-            return local_df.loc[str(actual_start):str(end_date)]
-        return None
-    else:
-        # 로컬 데이터로 충분
+    if not gaps:
         return local_df.loc[str(actual_start):str(end_date)]
+
+    new_parts = []
+    for gap_start, gap_end in gaps:
+        part = download_ohlcv(symbol, gap_start, gap_end)
+        if part is not None and not part.empty:
+            new_parts.append(part)
+        time.sleep(0.3)  # API rate limit 방지
+
+    if not new_parts:
+        return local_df.loc[str(actual_start):str(end_date)] if local_df is not None else None
+
+    new_df = drop_unfinished_today(pd.concat(new_parts).sort_index())
+    if local_df is not None and not local_df.empty:
+        merged, basis_changed = merge_adjusted(local_df, new_df)
+        if basis_changed:
+            full_start = min(local_df.index.min().date(), actual_start).strftime("%Y-%m-%d")
+            full = download_ohlcv(symbol, full_start, end_date.strftime("%Y-%m-%d"))
+            merged = drop_unfinished_today(full.sort_index()) if full is not None else local_df
+    else:
+        merged = new_df
+    merged = merged.copy()
+    merged["Code"] = symbol
+
+    if save_cache:
+        os.makedirs(OHLCV_DIR, exist_ok=True)
+        merged.to_parquet(_parquet_path(symbol))
+
+    return merged.loc[str(actual_start):str(end_date)]
 
 
 # ─── 배치 다운로드 (스크리너용) ────────────────────────────────────────────────

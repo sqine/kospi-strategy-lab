@@ -382,6 +382,8 @@ def backtest(
     closes = df["Close"].to_numpy(dtype=float)
     opens = df["Open"].to_numpy(dtype=float)
     dates = df.index
+    # No fills on days without trading (halts); orders wait for the next trading day.
+    tradable = (df["Volume"].fillna(0) > 0).to_numpy() if "Volume" in df.columns else np.ones(len(df), bool)
 
     for i in range(len(df)):
         date = dates[i]
@@ -395,25 +397,31 @@ def backtest(
 
         fill_px = open_ if next_open else close
 
-        # 1) scheduled DCA buy
-        if dca_signal.iloc[i] and not (allow_short and st["holdings"] < 0):
+        can_fill = bool(tradable[i])
+
+        # 1) scheduled DCA buy (a DCA date that falls on a halt is skipped)
+        if can_fill and dca_signal.iloc[i] and not (allow_short and st["holdings"] < 0):
             qty = int(dca_qty_or_amount // fill_px) if dca_use_amount else int(dca_qty_or_amount)
             do_buy(date, fill_px, qty, "BUY(DCA)", close)
 
-        # 2) orders from yesterday's signals (next_open mode)
+        # 2) orders from earlier signals (next_open mode); kept pending through halts
+        carried_buy = carried_sell = False
         if next_open:
-            if pending_buy:
-                do_buy(date, open_, int(signal_buy_qty), "BUY", close)
-            if pending_sell:
-                do_sell(date, open_, close)
+            if can_fill:
+                if pending_buy:
+                    do_buy(date, open_, int(signal_buy_qty), "BUY", close)
+                if pending_sell:
+                    do_sell(date, open_, close)
+            else:
+                carried_buy, carried_sell = pending_buy, pending_sell
             pending_buy = pending_sell = False
 
         # 3) today's signals, evaluated on today's close
         is_buy = use_signal_buys and signal_today(
             i, date, buy_rule_group, buy_signal_static, has_dynamic_buy, lb_buy, buy_signal_rec)
         if next_open:
-            pending_buy = is_buy
-        elif is_buy:
+            pending_buy = is_buy or carried_buy
+        elif is_buy and can_fill:
             do_buy(date, close, int(signal_buy_qty), "BUY", close)
 
         # A sell signal can only act when there is a position (or shorting is allowed);
@@ -422,8 +430,8 @@ def backtest(
         is_sell = can_sell and signal_today(
             i, date, sell_rule_group, sell_signal_static, has_dynamic_sell, lb_sell, sell_signal_rec)
         if next_open:
-            pending_sell = is_sell
-        elif is_sell:
+            pending_sell = is_sell or carried_sell
+        elif is_sell and can_fill:
             do_sell(date, close, close)
 
         portfolio_values.append({"date": date, "portfolio_value": st["cash"] + st["holdings"] * close,
@@ -617,6 +625,28 @@ def add_derived_columns(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def clean_ohlcv(ohlcv: pd.DataFrame) -> pd.DataFrame:
+    """
+    Make bars usable for indicators and fills:
+    - drop duplicate dates, sort
+    - halt days (Open/High/Low missing or 0, Volume 0) become flat bars at the close with Volume 0;
+      the engine does not fill orders on zero-volume days
+    - High/Low are widened to enclose Open/Close (split back-adjustment rounds by a tick)
+    """
+    df = ohlcv[~ohlcv.index.duplicated(keep="last")].sort_index().copy()
+    for c in ("Open", "High", "Low", "Close"):
+        if c in df.columns:
+            df[c] = pd.to_numeric(df[c], errors="coerce").astype(float)
+    df = df[df["Close"] > 0]
+    if {"Open", "High", "Low"} <= set(df.columns):
+        for c in ("Open", "High", "Low"):
+            bad = df[c].isna() | (df[c] <= 0)
+            df.loc[bad, c] = df.loc[bad, "Close"]
+        df["High"] = df[["High", "Open", "Close"]].max(axis=1)
+        df["Low"] = df[["Low", "Open", "Close"]].min(axis=1)
+    return df
+
+
 def required_history_rows(config) -> int:
     """Rows to load before the backtest start so every column is fully formed on day one."""
     from src.analysis.indicators import warmup_rows
@@ -636,7 +666,7 @@ def build_feature_frame(ohlcv: pd.DataFrame, start=None, end=None, investor: Opt
     if ohlcv is None or ohlcv.empty:
         return None, None
     config = config if config is not None else load_indicator_config()
-    df = ohlcv.sort_index()
+    df = clean_ohlcv(ohlcv)
     if end is not None:
         df = df.loc[:pd.Timestamp(end)]
     if start is not None:
