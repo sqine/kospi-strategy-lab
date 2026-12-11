@@ -367,7 +367,7 @@ def render_strategy_comparison():
                         trend_label = trend_preset.split("(")[0].strip() if trend_preset != "커스텀" else f"{annual_drift:+.0f}%"
 
                         for i, path_df in enumerate(paths):
-                            prepared = prepare_synthetic_data(path_df)
+                            prepared = prepare_synthetic_data(path_df, history=hist_df)
                             scenarios.append({
                                 "name": f"[SIM] {stress_label}·{trend_label} #{i+1}",
                                 "start": path_df.index[0].date(),

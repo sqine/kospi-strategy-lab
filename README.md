@@ -206,19 +206,19 @@ python scripts/example_backtest.py   # writes results/example_backtest/
 
 | | App defaults (next-day open, 0.015% + 0.20%) | Same-day close, no costs | Buy & hold (defaults) |
 |---|---|---|---|
-| Total return | +0.48% | +1.25% | +229.67% |
-| CAGR | +0.15% | +0.39% | +45.31% |
-| Max drawdown | −3.89% | −3.84% | −43.14% |
-| Sharpe | 0.10 | 0.24 | — |
-| Win rate (5 exits) | 80% | 80% | — |
+| Total return | +0.89% | +1.60% | +229.67% |
+| CAGR | +0.28% | +0.50% | +45.31% |
+| Max drawdown | −3.88% | −3.83% | −43.14% |
+| Sharpe | 0.18 | 0.31 | — |
+| Win rate (6 exits) | 83% | 83% | — |
 | Exposure | 0.9% | 0.8% | — |
-| Costs (fee + tax, KRW) | 2,242 + 15,012 | 0 | 6,453 + 66,060 |
-| Final value (KRW) | 10,047,746 | 10,125,000 | 32,967,487 |
+| Costs (fee + tax, KRW) | 2,415 + 16,206 | 0 | 6,453 + 66,060 |
+| Final value (KRW) | 10,089,379 | 10,160,000 | 32,967,487 |
 
 **Reading it**
 
-- The 30-day rule cut one losing position: four buys between 70,100 and 65,100 KRW in Sep 2024 were sold at 60,000 on 2024-10-08 (−12% vs. average cost after costs). The other four exits were gains.
-- Realistic execution and costs took about 0.8 percentage points off a 1.25% result. That is 60% of it, from just 17 fills.
+- The 30-day rule cut one losing position: four buys between 70,100 and 65,100 KRW in Sep 2024 were sold at 60,000 on 2024-10-08 (−12% vs. average cost after costs). The other five exits were gains.
+- Realistic execution and costs took 0.7 percentage points off a 1.6% result, about 44% of it, from 19 fills.
 - The strategy is almost never invested (10 shares ≈ 0.5–0.75M KRW per signal against 10M cash), so its return stays near zero whatever the signals do. Buy & hold took the 2025–26 rally and its −43% drawdown along the way. To compare signal quality rather than position size, raise `signal_buy_qty` or use amount-based sizing.
 
 Files: `results/example_backtest/metrics.json`, `trades.csv` (default run, with per-trade fee and tax), `equity.csv`, `equity.png`.
@@ -244,12 +244,12 @@ Results with the app defaults (next-day open, 0.015% commission, 0.20% sell tax)
 
 | Strategy | Samsung return | Samsung MDD | SK hynix return | SK hynix MDD | Avg. exposure (Samsung / SK hynix) |
 |---|---|---|---|---|---|
-| ex1 golden cross | +31.4% | −9.9% | +193.4% | −26.8% | 14% / 39% |
-| ex2 + MA120 filter | +33.6% | −9.7% | +113.1% | −38.6% | 12% / 31% |
-| ex3 Bollinger + RSI | +1.4% | −11.4% | +13.7% | −25.0% | 3% / 5% |
+| ex1 golden cross | +31.2% | −9.9% | +193.6% | −26.7% | 14% / 39% |
+| ex2 + MA120 filter | +34.7% | −9.7% | +106.0% | −39.1% | 13% / 30% |
+| ex3 Bollinger + RSI | +2.7% | −11.2% | +13.7% | −25.0% | 3% / 5% |
 | ex4 RSI, profit-only exit | +1.7% | −24.4% | +17.5% | −23.1% | 26% / 6% |
 | ex5 monthly DCA | +160.2% | −42.2% | +618.1% | −34.0% | 74% / 74% |
-| ex6 DCA + dips | +171.0% | −43.2% | +844.9% | −36.5% | 82% / 88% |
+| ex6 DCA + dips | +175.1% | −43.0% | +844.9% | −36.5% | 84% / 88% |
 | Buy & hold | +229.7% | −43.1% | +1107.8% | −36.6% | 100% / 100% |
 
 How to read this:

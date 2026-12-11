@@ -197,41 +197,25 @@ def fit_and_generate_paths(
 
 # ── 합성 데이터 → 백테스트용 데이터 준비 ──────────────────────────────
 
-def prepare_synthetic_data(synthetic_df: pd.DataFrame) -> pd.DataFrame:
+def prepare_synthetic_data(synthetic_df: pd.DataFrame, history: Optional[pd.DataFrame] = None) -> pd.DataFrame:
     """
-    합성 OHLCV DataFrame에 지표·파생 컬럼을 추가하여 백테스트 가능한 형태로 변환.
-    engine.py의 prepare_strategy_data() 로직을 복제하되 투자자 데이터 없이 동작.
+    Add indicators and derived columns to a synthetic OHLCV path for backtesting.
+
+    If `history` (real OHLCV up to the day before the path starts) is given, it is put
+    in front of the path as warm-up so indicators are fully formed on the first
+    simulated day; it is trimmed off again afterwards. Without it, long-window
+    columns stay empty for the first part of the path.
     """
-    from src.data_pipeline.loader import load_indicator_config
-    from src.analysis.indicators import calculate_indicators
+    from src.entities.strategy.engine import build_feature_frame
 
-    df = synthetic_df.copy()
-    config = load_indicator_config()
-    df = calculate_indicators(df, config)
-
-    # 파생 컬럼 추가 (engine.py:490-509 동일 로직)
-    base_cols = [c for c in df.columns if c not in ("Open", "High", "Low", "Volume")]
-    base_cols = [c for c in base_cols if pd.api.types.is_numeric_dtype(df[c])]
-
-    for col in base_cols:
-        df[f"{col}_pct_chg"] = df[col].pct_change() * 100
-        df[f"{col}_log_chg"] = np.log(df[col] / df[col].shift(1).replace(0, np.nan))
-
-        rolling = df[col].rolling(100, min_periods=1)
-        df[f"{col}_max"] = rolling.max()
-        df[f"{col}_min"] = rolling.min()
-        df[f"{col}_q1"] = rolling.quantile(0.25)
-        df[f"{col}_median"] = rolling.quantile(0.50)
-        df[f"{col}_q3"] = rolling.quantile(0.75)
-        df[f"{col}_mean"] = rolling.mean()
-
-    if "Close" in df.columns:
-        for alias, src in [("max_20w", "Close_max"), ("q1_20w", "Close_q1"),
-                           ("q2_20w", "Close_median"), ("q3_20w", "Close_q3")]:
-            if src in df.columns:
-                df[alias] = df[src]
-
-    if "avg_cost_basis" not in df.columns:
-        df["avg_cost_basis"] = 0.0
-
+    path = synthetic_df.copy()
+    if history is not None and not history.empty:
+        cols = ["Open", "High", "Low", "Close", "Volume"]
+        hist = history[[c for c in cols if c in history.columns]]
+        hist = hist[hist.index < path.index[0]]
+        frame = pd.concat([hist, path[cols]])
+    else:
+        frame = path
+    df, _ = build_feature_frame(frame, start=path.index[0], end=path.index[-1])
+    df["avg_cost_basis"] = 0.0
     return df

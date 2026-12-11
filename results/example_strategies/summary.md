@@ -1,16 +1,16 @@
 | strategy                    | name                           | stock               |   return_pct |   cagr_pct |   mdd_pct |   sharpe |   exits |   win_rate_pct |   exposure_pct |   costs_krw |
 |:----------------------------|:-------------------------------|:--------------------|-------------:|-----------:|----------:|---------:|--------:|---------------:|---------------:|------------:|
-| ex1_golden_cross            | 예시1 골든크로스 추세추종                 | Samsung Electronics |        31.39 |      8.928 |     -9.88 |     1.03 |      26 |          34.62 |           13.8 |      130968 |
-| ex1_golden_cross            | 예시1 골든크로스 추세추종                 | SK hynix            |       193.44 |     40.105 |    -26.76 |     1.27 |      29 |          34.48 |           39.3 |      418580 |
-| ex2_trend_filtered_cross    | 예시2 장기추세 필터 골든크로스              | Samsung Electronics |        33.62 |      9.503 |     -9.73 |     1.12 |      20 |          40    |           12.3 |      106471 |
-| ex2_trend_filtered_cross    | 예시2 장기추세 필터 골든크로스              | SK hynix            |       113.11 |     26.747 |    -38.64 |     0.97 |      24 |          29.17 |           30.5 |      319004 |
-| ex3_bollinger_rsi_reversion | 예시3 볼린저+RSI 역추세 (30일 손절)       | Samsung Electronics |         1.43 |      0.447 |    -11.35 |     0.11 |       5 |          80    |            2.6 |       51762 |
+| ex1_golden_cross            | 예시1 골든크로스 추세추종                 | Samsung Electronics |        31.15 |      8.866 |     -9.9  |     1.02 |      26 |          34.62 |           13.8 |      130972 |
+| ex1_golden_cross            | 예시1 골든크로스 추세추종                 | SK hynix            |       193.62 |     40.132 |    -26.71 |     1.27 |      29 |          34.48 |           39.3 |      418577 |
+| ex2_trend_filtered_cross    | 예시2 장기추세 필터 골든크로스              | Samsung Electronics |        34.71 |      9.783 |     -9.65 |     1.15 |      21 |          42.86 |           12.8 |      110953 |
+| ex2_trend_filtered_cross    | 예시2 장기추세 필터 골든크로스              | SK hynix            |       106.02 |     25.409 |    -39.07 |     0.94 |      24 |          25    |           30.2 |      314323 |
+| ex3_bollinger_rsi_reversion | 예시3 볼린저+RSI 역추세 (30일 손절)       | Samsung Electronics |         2.68 |      0.832 |    -11.21 |     0.19 |       6 |          83.33 |            2.6 |       55862 |
 | ex3_bollinger_rsi_reversion | 예시3 볼린저+RSI 역추세 (30일 손절)       | SK hynix            |        13.73 |      4.111 |    -24.99 |     0.36 |       4 |          75    |            5   |       73034 |
 | ex4_rsi_profit_only_exit    | 예시4 RSI 과매도 매수 + 수익 구간에서만 청산   | Samsung Electronics |         1.67 |      0.521 |    -24.44 |     0.11 |       9 |          88.89 |           26.1 |       23327 |
 | ex4_rsi_profit_only_exit    | 예시4 RSI 과매도 매수 + 수익 구간에서만 청산   | SK hynix            |        17.47 |      5.173 |    -23.06 |     0.43 |       7 |         100    |            6.2 |       26306 |
 | ex5_monthly_dca             | 예시5 월 50만원 적립식                 | Samsung Electronics |       160.23 |     34.931 |    -42.17 |     1.14 |       1 |         100    |           73.8 |       57519 |
 | ex5_monthly_dca             | 예시5 월 50만원 적립식                 | SK hynix            |       618.09 |     85.438 |    -34    |     1.66 |       1 |         100    |           74.1 |      156052 |
-| ex6_dca_plus_dip            | 예시6 적립식 + 급락 추가매수              | Samsung Electronics |       171.04 |     36.662 |    -43.15 |     1.15 |       1 |         100    |           81.7 |       59889 |
+| ex6_dca_plus_dip            | 예시6 적립식 + 급락 추가매수              | Samsung Electronics |       175.07 |     37.295 |    -43.03 |     1.17 |       1 |         100    |           83.5 |       60672 |
 | ex6_dca_plus_dip            | 예시6 적립식 + 급락 추가매수              | SK hynix            |       844.94 |    102.09  |    -36.51 |     1.77 |       1 |         100    |           88.2 |      204967 |
 | buy_and_hold                | Buy & hold (all-in on day one) | Samsung Electronics |       229.67 |     45.308 |    -43.14 |     1.3  |       1 |         100    |           99.8 |       72513 |
 | buy_and_hold                | Buy & hold (all-in on day one) | SK hynix            |      1107.8  |    118.241 |    -36.59 |     1.87 |       1 |         100    |           99.8 |      261713 |

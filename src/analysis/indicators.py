@@ -1,6 +1,31 @@
 import pandas as pd
 import numpy as np
 
+
+def warmup_rows(config_list) -> int:
+    """
+    Trading days of history an indicator set needs before its values are reliable.
+    Rolling indicators need one full window; exponentially weighted ones (EMA, MACD,
+    RSI) need about three spans to forget their starting value.
+    """
+    rows = 0
+    for c in config_list or []:
+        t, p = c.get("type"), int(c.get("period", 14) or 14)
+        if t in ("EMA", "RSI"):
+            need = 3 * p
+        elif t == "MACD":
+            need = 3 * int(c.get("slow", 26)) + int(c.get("signal", 9))
+        elif t == "Stochastic":
+            need = int(c.get("k_period", 9)) + 2 * int(c.get("d_period", 3))
+        elif t == "ADX":
+            need = 2 * p
+        elif t in ("OBV", "SAR"):
+            need = 0      # path-dependent; their level depends on where the data starts
+        else:
+            need = p
+        rows = max(rows, need)
+    return rows
+
 def calculate_indicators(df, config_list):
     """
     Apply multiple technical indicators to a DataFrame based on configuration.
@@ -25,11 +50,11 @@ def calculate_indicators(df, config_list):
         
         if ind_type == 'MA':
             # Moving Average (Simple)
-            df[ind_id] = df['Close'].rolling(window=period, min_periods=1).mean()
+            df[ind_id] = df['Close'].rolling(window=period, min_periods=period).mean()
             
         elif ind_type == 'EMA':
             # Exponential Moving Average
-            df[ind_id] = df['Close'].ewm(span=period, adjust=False).mean()
+            df[ind_id] = df['Close'].ewm(span=period, adjust=False, min_periods=period).mean()
             
         elif ind_type == 'RSI':
             # Relative Strength Index
@@ -49,10 +74,10 @@ def calculate_indicators(df, config_list):
             slow = config.get('slow', 26)
             signal = config.get('signal', 9)
             
-            ema_fast = df['Close'].ewm(span=fast, adjust=False).mean()
-            ema_slow = df['Close'].ewm(span=slow, adjust=False).mean()
+            ema_fast = df['Close'].ewm(span=fast, adjust=False, min_periods=fast).mean()
+            ema_slow = df['Close'].ewm(span=slow, adjust=False, min_periods=slow).mean()
             macd_line = ema_fast - ema_slow
-            signal_line = macd_line.ewm(span=signal, adjust=False).mean()
+            signal_line = macd_line.ewm(span=signal, adjust=False, min_periods=signal).mean()
             
             df[f"{ind_id}_macd"] = macd_line
             df[f"{ind_id}_signal"] = signal_line
@@ -63,17 +88,17 @@ def calculate_indicators(df, config_list):
             k_period = config.get('k_period', 9)
             d_period = config.get('d_period', 3)
             
-            low_min = df['Low'].rolling(window=k_period, min_periods=1).min()
-            high_max = df['High'].rolling(window=k_period, min_periods=1).max()
+            low_min = df['Low'].rolling(window=k_period, min_periods=k_period).min()
+            high_max = df['High'].rolling(window=k_period, min_periods=k_period).max()
             
             fast_k = 100 * (df['Close'] - low_min) / (high_max - low_min + 1e-9)
-            df[f"{ind_id}_k"] = fast_k.rolling(window=d_period, min_periods=1).mean() # Slow K
-            df[f"{ind_id}_d"] = df[f"{ind_id}_k"].rolling(window=d_period, min_periods=1).mean() # Slow D
+            df[f"{ind_id}_k"] = fast_k.rolling(window=d_period, min_periods=d_period).mean() # Slow K
+            df[f"{ind_id}_d"] = df[f"{ind_id}_k"].rolling(window=d_period, min_periods=d_period).mean() # Slow D
 
         elif ind_type == 'Bollinger':
             # Bollinger Bands
-            std = df['Close'].rolling(window=period, min_periods=1).std()
-            ma = df['Close'].rolling(window=period, min_periods=1).mean()
+            std = df['Close'].rolling(window=period, min_periods=period).std()
+            ma = df['Close'].rolling(window=period, min_periods=period).mean()
             num_std = config.get('num_std', 2)
             
             upper = ma + (num_std * std)
@@ -94,7 +119,7 @@ def calculate_indicators(df, config_list):
             tr3 = (low - close_prev).abs()
             
             tr = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
-            df[ind_id] = tr.rolling(window=period, min_periods=1).mean()
+            df[ind_id] = tr.rolling(window=period, min_periods=period).mean()
 
         elif ind_type == 'ADX':
             # Average Directional Index (Simplified)
@@ -113,13 +138,13 @@ def calculate_indicators(df, config_list):
             tr2 = (high - close_prev).abs()
             tr3 = (low - close_prev).abs()
             tr = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
-            atr = tr.rolling(window=period, min_periods=1).mean()
+            atr = tr.rolling(window=period, min_periods=period).mean()
             
-            plus_di = 100 * (pd.Series(plus_dm, index=df.index).rolling(window=period, min_periods=1).mean() / (atr + 1e-9))
-            minus_di = 100 * (pd.Series(minus_dm, index=df.index).rolling(window=period, min_periods=1).mean() / (atr + 1e-9))
+            plus_di = 100 * (pd.Series(plus_dm, index=df.index).rolling(window=period, min_periods=period).mean() / (atr + 1e-9))
+            minus_di = 100 * (pd.Series(minus_dm, index=df.index).rolling(window=period, min_periods=period).mean() / (atr + 1e-9))
             
             dx = 100 * (plus_di - minus_di).abs() / (plus_di + minus_di + 1e-9)
-            df[ind_id] = dx.rolling(window=period, min_periods=1).mean()
+            df[ind_id] = dx.rolling(window=period, min_periods=period).mean()
 
         elif ind_type == 'ROC':
             # Rate of Change
@@ -128,8 +153,8 @@ def calculate_indicators(df, config_list):
         elif ind_type == 'CCI':
             # Commodity Channel Index
             tp = (df['High'] + df['Low'] + df['Close']) / 3
-            ma = tp.rolling(window=period, min_periods=1).mean()
-            md = tp.rolling(window=period, min_periods=1).apply(lambda x: np.abs(x - x.mean()).mean())
+            ma = tp.rolling(window=period, min_periods=period).mean()
+            md = tp.rolling(window=period, min_periods=period).apply(lambda x: np.abs(x - x.mean()).mean())
             df[ind_id] = (tp - ma) / (0.015 * md + 1e-9)
 
         elif ind_type == 'OBV':
@@ -143,8 +168,8 @@ def calculate_indicators(df, config_list):
             mf = tp * df['Volume']
             
             tp_diff = tp.diff()
-            pos_mf = mf.where(tp_diff > 0, 0).rolling(window=period, min_periods=1).sum()
-            neg_mf = mf.where(tp_diff < 0, 0).rolling(window=period, min_periods=1).sum()
+            pos_mf = mf.where(tp_diff > 0, 0).rolling(window=period, min_periods=period).sum()
+            neg_mf = mf.where(tp_diff < 0, 0).rolling(window=period, min_periods=period).sum()
             
             mfr = pos_mf / (neg_mf + 1e-9)
             df[ind_id] = 100 - (100 / (1 + mfr))
@@ -152,7 +177,7 @@ def calculate_indicators(df, config_list):
         elif ind_type == 'CMF':
             # Chaikin Money Flow
             mfv = ((df['Close'] - df['Low']) - (df['High'] - df['Close'])) / (df['High'] - df['Low'] + 1e-9) * df['Volume']
-            df[ind_id] = mfv.rolling(window=period, min_periods=1).sum() / (df['Volume'].rolling(window=period, min_periods=1).sum() + 1e-9)
+            df[ind_id] = mfv.rolling(window=period, min_periods=period).sum() / (df['Volume'].rolling(window=period, min_periods=period).sum() + 1e-9)
 
         elif ind_type == 'SAR':
             # Parabolic SAR (Simple Implementation)
@@ -195,16 +220,16 @@ def calculate_indicators(df, config_list):
 
         elif ind_type == 'StdDev':
             # Standard Deviation
-            df[ind_id] = df['Close'].rolling(window=period, min_periods=1).std()
+            df[ind_id] = df['Close'].rolling(window=period, min_periods=period).std()
 
         elif ind_type == 'Quantile':
             # Rolling Quantile
             q = config.get('q', 0.5)
-            df[ind_id] = df['Close'].rolling(window=period, min_periods=1).quantile(q)
+            df[ind_id] = df['Close'].rolling(window=period, min_periods=period).quantile(q)
 
         elif ind_type == 'VOL_MA':
             # Volume Moving Average
-            df[ind_id] = df['Volume'].rolling(window=period, min_periods=1).mean()
+            df[ind_id] = df['Volume'].rolling(window=period, min_periods=period).mean()
 
         elif ind_type == 'VOL_ROC':
             # Volume Rate of Change

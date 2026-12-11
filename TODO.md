@@ -9,9 +9,11 @@ Legend: `[x]` done · `[ ]` open · **P0** wrong or misleading results · **P1**
 - [x] **P0** `src/agents/reporter.py` writes a "recommendation report" whose picks, expected returns and test results (e.g. "RSI14 p < 0.05") are hard-coded strings, not computed. Delete it.
 - [x] **P0** Remove the unused analogue (KNN) forecaster and Granger causality scripts (`src/model/`, `src/entities/scenario/simulator.py`) and the multi-agent "decision committee" that consumed them. Problems: features not scaled (MACD in KRW dominates the distance), neighbours are adjacent days (not independent), Granger p-value picked as the minimum over 10 lags with no multiple-testing correction.
 
+- [ ] **P1** The stock-analysis page can generate random "synthetic" investor-flow data when real data is missing (`generate_synthetic_investor_data`). It is labelled in the chart, but random numbers correlated with same-day price change look like a real signal. Remove it.
+
 ## 2. Data integrity
 
-- [ ] **P1** Indicator warm-up: indicators are computed on the sliced backtest window with `min_periods=1`, so MA120 is wrong for ~5 months after the start, MACD ~4 months, RSI ~1.5 months. Short scenarios (e.g. the 6-month "2020 crash") are affected for most of their length. Load a warm-up buffer before the start date and leave values empty until a window is full.
+- [x] **P1** Indicator warm-up: indicators are computed on the sliced backtest window with `min_periods=1`, so MA120 is wrong for ~5 months after the start, MACD ~4 months, RSI ~1.5 months. Short scenarios (e.g. the 6-month "2020 crash") are affected for most of their length. Load a warm-up buffer before the start date and leave values empty until a window is full.
 - [ ] **P1** Data validation report per ticker: missing trading days, rows without metadata, a possibly intraday last row, non-positive prices, zero volume, Close/Change mismatch.
 - [ ] **P1** Adjusted-price consistency: the incremental loader appends newly downloaded adjusted prices to the old file, so a split or adjustment between downloads mixes two price bases. Re-download the full history instead of appending.
 - [ ] **P1** Dividends are not included (prices are split-adjusted only), and idle cash earns 0%. Add total-return data and a cash interest rate option.

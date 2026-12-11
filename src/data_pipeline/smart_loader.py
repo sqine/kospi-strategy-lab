@@ -16,37 +16,13 @@ from src.shared.constants.paths import OHLCV_DIR
 
 def calc_warmup_days(indicators: list[dict]) -> int:
     """
-    지표 설정 목록에서 필요한 최대 lookback 기간(영업일)을 계산.
-    예: MA(60) → 60영업일, MACD(12,26,9) → 26+9=35영업일, Bollinger(20) → 20영업일
-    영업일 → 캘린더일 변환 (×1.5) 후 반환.
+    Calendar days of history to load before the analysis window so every indicator
+    has a full window on its first day (trading days from warmup_rows, ×1.6 for
+    weekends and holidays, plus a margin).
     """
-    if not indicators:
-        return 30  # 기본 30캘린더일
-
-    max_lookback = 0
-    for ind in indicators:
-        ind_type = ind.get("type", "")
-        period = ind.get("period", 14)
-
-        if ind_type in ("MA", "EMA", "RSI", "Bollinger", "ATR", "ADX",
-                         "ROC", "CCI", "MFI", "CMF", "StdDev", "Quantile",
-                         "VOL_MA", "VOL_ROC"):
-            max_lookback = max(max_lookback, period)
-        elif ind_type == "MACD":
-            slow = ind.get("slow", 26)
-            signal = ind.get("signal", 9)
-            max_lookback = max(max_lookback, slow + signal)
-        elif ind_type == "Stochastic":
-            k = ind.get("k_period", 14)
-            d = ind.get("d_period", 3)
-            max_lookback = max(max_lookback, k + d)
-
-    if max_lookback == 0:
-        return 30
-
-    # 영업일 → 캘린더일 변환 (×1.5)
-    calendar_days = int(max_lookback * 1.5)
-    return calendar_days
+    from src.analysis.indicators import warmup_rows
+    rows = warmup_rows(indicators) or 20
+    return int(rows * 1.6) + 15
 
 
 # ─── 로컬 캐시 날짜 범위 확인 ──────────────────────────────────────────────────

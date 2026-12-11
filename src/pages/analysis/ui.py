@@ -173,8 +173,9 @@ def render_analysis_page():
         if inv_df is None and st.session_state.get(f"synthetic_inv_confirmed_{ticker}"):
             inv_df = st.session_state.get(f"synthetic_inv_{ticker}")
 
-        df_plot = df.loc[start_date:end_date]
-        df_plot = _calculate_dynamic_indicators(df_plot, settings["indicator_config"])
+        # 지표는 전체 이력으로 계산한 뒤 기간을 자른다 (시작 구간 지표가 잘린 데이터로 계산되지 않도록)
+        df_plot = _calculate_dynamic_indicators(df.loc[:end_date], settings["indicator_config"])
+        df_plot = df_plot.loc[start_date:end_date]
         if settings["remove_nan"]:
             df_plot = df_plot[(df_plot['Close'] > 0) & (df_plot['Volume'] > 0)]
             df_plot = df_plot.dropna()

@@ -577,18 +577,66 @@ def run_parameter_sweep(
     return pd.DataFrame(results)
 
 
-def prepare_strategy_data(ticker_symbol: str, start_date, end_date) -> Tuple[Optional[pd.DataFrame], Optional[List[str]]]:
-    from src.data_pipeline.loader import load_ohlcv, load_indicator_config, load_investor_data
+DERIVED_WINDOW = 100   # rows in the rolling window behind *_max/_min/_q1/_median/_q3/_mean
+
+
+def add_derived_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Add change and rolling-statistic columns for every numeric column
+    (e.g. Close_pct_chg, rsi14_q3). Rolling statistics need a full
+    DERIVED_WINDOW of history; before that they are NaN.
+    """
+    base_cols = [c for c in df.columns if c not in ("Open", "High", "Low", "Volume")]
+    base_cols = [c for c in base_cols if pd.api.types.is_numeric_dtype(df[c])]
+    new = {}
+    for col in base_cols:
+        x = df[col]
+        new[f"{col}_pct_chg"] = x.pct_change(fill_method=None) * 100
+        new[f"{col}_log_chg"] = np.log(x / x.shift(1).replace(0, np.nan))
+        rolling = x.rolling(DERIVED_WINDOW, min_periods=DERIVED_WINDOW)
+        new[f"{col}_max"] = rolling.max()
+        new[f"{col}_min"] = rolling.min()
+        new[f"{col}_q1"] = rolling.quantile(0.25)
+        new[f"{col}_median"] = rolling.quantile(0.50)
+        new[f"{col}_q3"] = rolling.quantile(0.75)
+        new[f"{col}_mean"] = rolling.mean()
+    df = pd.concat([df, pd.DataFrame(new, index=df.index)], axis=1)
+    if "Close" in df.columns:
+        df["max_20w"] = df["Close_max"]
+        df["q1_20w"] = df["Close_q1"]
+        df["q2_20w"] = df["Close_median"]
+        df["q3_20w"] = df["Close_q3"]
+    return df
+
+
+def required_history_rows(config) -> int:
+    """Rows to load before the backtest start so every column is fully formed on day one."""
+    from src.analysis.indicators import warmup_rows
+    return warmup_rows(config) + DERIVED_WINDOW + 5
+
+
+def build_feature_frame(ohlcv: pd.DataFrame, start=None, end=None, investor: Optional[pd.DataFrame] = None,
+                        config=None) -> Tuple[Optional[pd.DataFrame], Optional[List[str]]]:
+    """
+    Compute indicators and derived columns on `ohlcv` (which may include history before
+    `start`), then trim to [start, end]. Values at `start` therefore use real history
+    instead of a truncated window.
+    """
     from src.analysis.indicators import calculate_indicators
+    from src.data_pipeline.loader import load_indicator_config
 
-    df = load_ohlcv(ticker_symbol, start_date, end_date)
-    if df is None or df.empty:
+    if ohlcv is None or ohlcv.empty:
         return None, None
+    config = config if config is not None else load_indicator_config()
+    df = ohlcv.sort_index()
+    if end is not None:
+        df = df.loc[:pd.Timestamp(end)]
+    if start is not None:
+        start_ts = pd.Timestamp(start)
+        pos = int(df.index.searchsorted(start_ts))
+        df = df.iloc[max(0, pos - required_history_rows(config)):]
 
-    config = load_indicator_config()
-
-    inv_df = load_investor_data(ticker_symbol)
-    if inv_df is not None and not inv_df.empty:
+    if investor is not None and not investor.empty:
         inv_map = {
             'Individual_Net_Buy_Qty': 'inv_qty_개인',
             'Foreign_Net_Buy_Qty': 'inv_qty_외인',
@@ -606,34 +654,25 @@ def prepare_strategy_data(ticker_symbol: str, start_date, end_date) -> Tuple[Opt
             'Foreign_Sell_Qty': 'sell_qty_외인',
             'Institutional_Sell_Qty': 'sell_qty_기관',
         }
-        inv_df = inv_df.rename(columns={k: v for k, v in inv_map.items() if k in inv_df.columns})
-        df = df.join(inv_df, how='left')
+        inv = investor.rename(columns={k: v for k, v in inv_map.items() if k in investor.columns})
+        df = df.join(inv, how='left')
 
     df = calculate_indicators(df, config)
-
-    base_cols = [c for c in df.columns if c not in ["Open", "High", "Low", "Volume"]]
-    base_cols = [c for c in base_cols if pd.api.types.is_numeric_dtype(df[c])]
-
-    for col in base_cols:
-        df[f"{col}_pct_chg"] = df[col].pct_change() * 100
-        df[f"{col}_log_chg"] = np.log(df[col] / df[col].shift(1).replace(0, np.nan))
-
-        rolling = df[col].rolling(100, min_periods=1)
-        df[f"{col}_max"] = rolling.max()
-        df[f"{col}_min"] = rolling.min()
-        df[f"{col}_q1"] = rolling.quantile(0.25)
-        df[f"{col}_median"] = rolling.quantile(0.50)
-        df[f"{col}_q3"] = rolling.quantile(0.75)
-        df[f"{col}_mean"] = rolling.mean()
-
-    if "Close" in df.columns:
-        df["max_20w"] = df["Close_max"]
-        df["q1_20w"] = df["Close_q1"]
-        df["q2_20w"] = df["Close_median"]
-        df["q3_20w"] = df["Close_q3"]
+    df = add_derived_columns(df)
+    if start is not None:
+        df = df.loc[pd.Timestamp(start):]
+    if df.empty:
+        return None, None
 
     available_cols = [c for c in df.columns if c not in ["Open", "High", "Low", "Volume"]]
     if "avg_cost_basis" not in available_cols:
         available_cols.append("avg_cost_basis")
-
     return df, available_cols
+
+
+def prepare_strategy_data(ticker_symbol: str, start_date, end_date) -> Tuple[Optional[pd.DataFrame], Optional[List[str]]]:
+    """Load a ticker's full history and build backtest features for [start_date, end_date]."""
+    from src.data_pipeline.loader import load_ohlcv, load_investor_data
+
+    ohlcv = load_ohlcv(ticker_symbol)          # full history, used as warm-up before start_date
+    return build_feature_frame(ohlcv, start_date, end_date, investor=load_investor_data(ticker_symbol))
