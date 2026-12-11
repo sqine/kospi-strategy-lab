@@ -36,35 +36,43 @@ MAJOR_KOSPI_STOCKS = [
     {'Code': '028260', 'Name': '삼성물산', 'Sector': 'Consumer/Others'}
 ]
 
+def sector_index(closes: dict) -> pd.Series:
+    """
+    Equal-weight sector index from member closes: each day's index return is the
+    average return of the members that traded on both that day and the previous one,
+    chained from 100. A stock only counts from its first trading day, so a later
+    listing does not distort earlier history (the old method averaged price levels
+    normalised to each stock's own first day).
+    """
+    prices = pd.concat(closes, axis=1).sort_index()
+    prices = prices.where(prices > 0)
+    rets = prices.pct_change(fill_method=None)
+    daily = rets.mean(axis=1, skipna=True).fillna(0.0)
+    daily.iloc[0] = 0.0
+    return 100 * (1 + daily).cumprod()
+
+
 def generate_sector_indices():
-    """섹터별 지수를 계산하고 파일로 저장"""
+    """섹터별 지수를 계산하고 파일로 저장 (구성 종목 일별 수익률의 동일가중 평균을 누적)"""
     ohlcv_dir = 'data/ohlcv'
     sector_dir = 'data/sectors'
     os.makedirs(sector_dir, exist_ok=True)
-    
-    sector_groups = {}
-    
+
+    groups = {}
     for stock in MAJOR_KOSPI_STOCKS:
         path = f"{ohlcv_dir}/{stock['Code']}.parquet"
         if os.path.exists(path):
             df = pd.read_parquet(path)
-            # 기준일(첫날) 대비 수익률 계산 (Normalization)
-            norm_price = (df['Close'] / df['Close'].iloc[0]) * 100
-            
-            sector = stock['Sector']
-            if sector not in sector_groups:
-                sector_groups[sector] = []
-            sector_groups[sector].append(norm_price)
-            
-    for sector, series_list in sector_groups.items():
-        # 섹터 내 종목들의 평균 수익률을 섹터 지수로 정의
-        sector_idx = pd.concat(series_list, axis=1).mean(axis=1)
-        sector_df = pd.DataFrame({'Close': sector_idx})
-        
-        # 파일명 산정 (슬래시 제거)
+            df.index = pd.to_datetime(df.index)
+            groups.setdefault(stock['Sector'], {})[stock['Code']] = df['Close'].astype(float)
+
+    for sector, closes in groups.items():
+        idx = sector_index(closes)
+        members = pd.concat(closes, axis=1).notna().sum(axis=1).reindex(idx.index)
         safe_name = sector.replace('/', '_')
-        sector_df.to_parquet(f"{sector_dir}/{safe_name}.parquet")
-        print(f"Sector indices for {sector} saved as {safe_name}.parquet")
+        pd.DataFrame({'Close': idx, 'Members': members}).to_parquet(f"{sector_dir}/{safe_name}.parquet")
+        print(f"{sector}: {len(closes)} stocks -> {safe_name}.parquet")
+
 
 if __name__ == "__main__":
     generate_sector_indices()

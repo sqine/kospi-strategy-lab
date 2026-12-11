@@ -81,3 +81,36 @@ def test_validator_flags_real_problems():
     assert checks["impossible_bar"]["level"] == "error"
     assert "missing_days" not in checks
     assert "mixed_source" in checks and "intraday_last_row" in checks
+
+
+def test_sector_index_ignores_listing_level():
+    from src.data_pipeline.sector_generator import sector_index
+    idx = pd.bdate_range("2024-01-01", periods=4)
+    a = pd.Series([100.0, 110.0, 110.0, 121.0], index=idx)         # +10%, 0, +10%
+    b = pd.Series([None, None, 5.0, 5.5], index=idx)               # listed on day 3, +10% on day 4
+    s = sector_index({"A": a, "B": b})
+    assert list(s.round(6)) == [100, 110, 110, 121]                # new listing at 5 KRW doesn't drag the level
+
+
+def test_investor_history_mapping_and_merge():
+    from src.data_pipeline.investor_history import fetch_investor_history, merge_with_existing
+    days = pd.bdate_range("2023-12-28", periods=4)
+
+    class FakeKRX:
+        def _f(self, a, b, base):
+            d = days[(days >= pd.Timestamp(a)) & (days <= pd.Timestamp(b))]
+            return pd.DataFrame({"기관합계": base, "기타법인": 1, "개인": base * 2, "외국인합계": -base, "전체": 0}, index=d)
+
+        def get_market_trading_value_by_date(self, a, b, code, on):
+            return self._f(a, b, 1_000_000)
+
+        def get_market_trading_volume_by_date(self, a, b, code, on):
+            return self._f(a, b, {"순매수": 10, "매수": 100, "매도": 90}[on])
+
+    h = fetch_investor_history("005930", "20231228", "20240102", api=FakeKRX(), pause=0)
+    assert list(h.index) == list(days)                              # fetched across a year boundary
+    assert h["Individual_Net_Buy_Amt"].iloc[0] == 2_000_000 and h["Foreign_Net_Buy_Qty"].iloc[0] == -10
+    assert h["Institutional_Vol"].iloc[0] == 190
+    kis = pd.DataFrame({"Individual_Net_Buy_Amt": [7.0]}, index=[days[-1]])
+    m = merge_with_existing(h, kis)
+    assert len(m) == 4 and m.loc[days[-1], "Individual_Net_Buy_Amt"] == 7.0

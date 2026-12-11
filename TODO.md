@@ -18,10 +18,10 @@ Legend: `[x]` done · `[ ]` open · **P0** wrong or misleading results · **P1**
 - [x] **P1** Adjusted-price consistency: the incremental loader appends newly downloaded adjusted prices to the old file, so a split or adjustment between downloads mixes two price bases. Re-download the full history instead of appending.
 - [x] **P1** Halt days were stored with Open/High/Low = 0 (e.g. Samsung 2018-04-30 – 05-03, the split halt), distorting high/low indicators and allowing fills on days with no trading. Bars are repaired before indicators; the engine does not fill on zero-volume days.
 - [x] **P1** A download during market hours cached today's intraday row as final and never refreshed it. Today's row is no longer cached before the close, and the last saved days are re-downloaded on every update.
-- [ ] **P2** Show the data-quality report in the Data Overview page (now a script: `scripts/validate_data.py`).
+- [x] **P2** Show the data-quality report in the Data Overview page (now a script: `scripts/validate_data.py`).
 - [x] **P1** Dividends are not included (prices are split-adjusted only), and idle cash earns 0%. Add total-return data and a cash interest rate option.
-- [ ] **P1** Survivorship: the universe and the sector indices use today's constituents (e.g. a 2022 listing inside past sector returns). Build sector indices from stocks listed at each date; document the universe limitation.
-- [ ] **P2** Investor-flow history is only ~30 days (KIS API limit), so flow-based rules cannot be backtested. Add a long-history source.
+- [x] **P1** Survivorship: sector indices averaged price levels normalised to each stock's first day, so a later listing distorted history. Now they chain daily returns of members trading that day. The universe itself is still today's list (documented; delisted stocks would need a point-in-time constituent source).
+- [x] **P2** Investor-flow history is only ~30 days (KIS API limit). Added a KRX (pykrx) collector for 10-year history; it needs a KRX login (KRX_ID/KRX_PW). Not run live yet.
 
 ## 3. Scenarios and simulation
 

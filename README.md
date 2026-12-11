@@ -57,9 +57,10 @@ python -m src.data_pipeline.kis_collector     # investor flow, Korea Investment 
 python -m src.data_pipeline.macro_collector   # macro series, FRED / yfinance
 python -m src.data_pipeline.sector_generator  # sector indices from OHLCV
 python -m src.data_pipeline.dividend_collector  # cash dividends, Yahoo Finance (optional)
+python -m src.data_pipeline.investor_history    # 10-year investor flows from KRX (needs KRX_ID/KRX_PW in .env)
 ```
 
-The Screener snapshot can also be refreshed from the app (`/갱신`).
+The Screener snapshot and the price files can also be updated from the app (Data Overview page), which also has a data-quality check.
 
 Check the stored prices before trusting a backtest:
 
@@ -85,6 +86,7 @@ PYTHONPATH=. streamlit run src/app.py         # http://localhost:8501
 |---|---|
 | `GOOGLE_API_KEY` | Chat agent (Gemini). Without it the app still runs, but chat answers are unavailable; the rule-based interpretation still appears. Model is set in `data/config/ai_config.json`. |
 | `KIS_APPKEY`, `KIS_SECRET`, `KIS_CANO`, `KIS_ACNT_PRDT_CD`, `KIS_MODE` | Investor-flow collection. Read-only quote endpoints; no orders are placed. |
+| `KRX_ID`, `KRX_PW` | Long investor-flow history via pykrx. KRX requires a (free) data.krx.co.kr login since 2025. The KIS API alone returns only about the last 30 trading days. |
 
 ## Building a strategy
 
@@ -337,7 +339,7 @@ Example: 예시3 (Bollinger + RSI) on Samsung, 2016–2026:
 3. **One sell-tax rate per run**: the historical KOSPI rate changes (0.20% → 0.18% → 0.15% → 0.20%) are not applied by year.
 4. **Shorts** have no margin, borrow fee or cash limit.
 5. **Sharpe** uses a 0% risk-free rate.
-6. **Survivorship**: the universe is today's listed stocks.
+6. **Survivorship**: the stock list is today's listed stocks, so delisted companies never appear. Sector indices now chain the daily returns of members that were trading on each day (a later listing no longer distorts earlier history), but membership is still today's list.
 7. **Legacy code**: `src/ui/`, `src/analysis/strategy_engine.py` and `src/analysis/strategy_viz.py` are the pre-refactor versions and are not used by the app; the app uses `src/pages/` and `src/entities/`.
 
 ### Changelog: engine fixes

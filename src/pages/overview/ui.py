@@ -726,3 +726,63 @@ def render_overview_page():
         )
     else:
         st.info("macro_settings.json에 설정된 활성 지표가 없습니다.")
+
+    st.divider()
+
+    # ── 4. 데이터 품질 점검 ────────────────────────────────────
+    _render_quality_section()
+
+
+_CHECK_NAMES = {
+    "bad_price": "가격 누락·0 이하", "impossible_bar": "고가·저가 오류", "beyond_price_limit": "±30% 초과 변동",
+    "halt_rows": "거래정지 행", "missing_days": "누락 거래일", "extra_days": "지수에 없는 날짜",
+    "mixed_source": "다른 출처의 행", "intraday_last_row": "장중 저장된 마지막 행", "zero_volume": "거래량 0",
+    "change_mismatch": "Change 불일치", "adjustment_rounding": "수정주가 반올림", "duplicate_dates": "중복 날짜",
+    "unsorted": "정렬 안 됨", "empty": "데이터 없음",
+}
+_LEVEL_NAMES = {"error": "오류", "warning": "주의", "info": "참고"}
+
+
+def _render_quality_section():
+    import glob
+    from pathlib import Path
+    from src.data_pipeline.validate import check_file, summarize
+    from src.data_pipeline.loader import load_macro_data, get_macro_col
+    from src.shared.constants.paths import OHLCV_DIR
+
+    st.subheader("데이터 품질 점검")
+    st.write("저장된 가격 파일을 점검합니다. 오류는 백테스트 결과를 틀리게 만들고, 주의 항목은 확인이 필요합니다. "
+             "'다른 출처의 행'과 '장중 저장된 마지막 행'은 위의 OHLCV 업데이트를 실행하면 최근 며칠을 다시 받아 바로잡습니다.")
+    if st.button("점검 실행", key="quality_run"):
+        kospi = load_macro_data("KOSPI")
+        calendar = pd.to_datetime(kospi.index) if kospi is not None and get_macro_col(kospi) else None
+        paths = sorted(glob.glob(f"{OHLCV_DIR}/*.parquet"))
+        with st.spinner(f"{len(paths)}개 파일 점검 중"):
+            report = summarize({Path(p).stem: check_file(p, calendar) for p in paths})
+        st.session_state["quality_report"] = (report, len(paths))
+
+    if "quality_report" not in st.session_state:
+        return
+    report, n_files = st.session_state["quality_report"]
+    if report.empty:
+        st.write(f"{n_files}개 파일에서 문제가 발견되지 않았습니다.")
+        return
+    order = {"error": 0, "warning": 1, "info": 2}
+    summary = (report.groupby(["level", "check"])
+               .agg(파일수=("symbol", "nunique"), 건수=("count", "sum")).reset_index())
+    summary["_o"] = summary["level"].map(order)
+    summary = summary.sort_values(["_o", "파일수"], ascending=[True, False])
+    summary = pd.DataFrame({"수준": summary["level"].map(_LEVEL_NAMES), "항목": summary["check"].map(_CHECK_NAMES),
+                            "파일 수": summary["파일수"], "건수": summary["건수"]})
+    st.write(f"{n_files}개 파일 점검 결과")
+    st.dataframe(summary, hide_index=True, use_container_width=True)
+
+    detail = report[report["level"] != "info"].copy()
+    if not detail.empty:
+        detail["_o"] = detail["level"].map(order)
+        detail = detail.sort_values(["_o", "symbol"])
+        st.markdown("**오류·주의 상세**")
+        st.dataframe(pd.DataFrame({"종목코드": detail["symbol"], "수준": detail["level"].map(_LEVEL_NAMES),
+                                   "항목": detail["check"].map(_CHECK_NAMES), "건수": detail["count"],
+                                   "날짜(최대 10개)": detail["dates"], "설명": detail["message"]}),
+                     hide_index=True, use_container_width=True)
