@@ -45,4 +45,5 @@ Legend: `[x]` done · `[ ]` open · **P0** wrong or misleading results · **P1**
 ## 5. Other
 
 - [x] **P2** Pluggable LLM providers (Gemini, OpenAI, Claude, local/Ollama). `google.generativeai` has reached end of support. → `src/agents/llm.py`: one `complete()` interface over google-genai, OpenAI, Anthropic and any OpenAI-compatible server; tools are JSON Schema `ToolSpec`s; provider chosen in Settings.
-- [ ] **P2** README: chat usage guide with screenshots, repositioned around robustness testing.
+- [x] **P0** A sell signal while flat (e.g. `Close <= avg_cost_basis x 0.93`, true when average cost is 0) or on the same day as a buy sold the new shares at their own fill price. → Sells act only on positions that existed when the signal formed; regression test added.
+- [x] **P2** README: chat usage guide with screenshots, repositioned around robustness testing. → README rewritten: purpose, usage (chat, LLM, charts), worked example, data management, reference.

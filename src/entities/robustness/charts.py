@@ -12,11 +12,9 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-STRATEGY = "#257de0"
-BENCH = "#f47230"
-REFERENCE = "#9a9a9a"
-INK = "#3c3c3c"
-GRID = "#ececec"
+from src.shared.palette import CATEGORICAL, GRID, INK, REFERENCE
+
+STRATEGY, BENCH = CATEGORICAL[0], CATEGORICAL[1]
 FONT = dict(size=12, color=INK)
 
 

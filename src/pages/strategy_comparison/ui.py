@@ -4,6 +4,8 @@ Migrated from src/ui/strategy_comparison.py with updated imports to FSD structur
 """
 
 import streamlit as st
+
+from src.shared.palette import CATEGORICAL, DASHES, GRID, INK, REFERENCE, rgba
 import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
@@ -289,11 +291,62 @@ def _build_heatmap(df_summary: pd.DataFrame, metric_col: str, row_col: str, col_
     return fig
 
 
+
+def _cumulative_facets(results, initial_cash, color_of, dash_of) -> go.Figure:
+    """One panel per scenario, so real periods and simulated paths never share an axis."""
+    from plotly.subplots import make_subplots
+    ok = [r for r in results if r["status"] == "Success" and r.get("portfolio_value") is not None
+          and not r["portfolio_value"].empty]
+    scen = list(dict.fromkeys(r["scenario_name"] for r in ok))
+    ncols = 2 if len(scen) > 1 else 1
+    nrows = int(np.ceil(len(scen) / ncols)) or 1
+    titles = [s if len(s) <= 40 else s[:38] + "…" for s in scen]
+    fig = make_subplots(rows=nrows, cols=ncols, subplot_titles=titles, horizontal_spacing=0.07,
+                        vertical_spacing=0.16 / max(nrows - 1, 1) if nrows > 1 else 0.1)
+    shown = set()
+    for i, sc in enumerate(scen):
+        row, col = i // ncols + 1, i % ncols + 1
+        for r in [x for x in ok if x["scenario_name"] == sc]:
+            pv = r["portfolio_value"]
+            c, d = color_of[r["strategy_name"]], dash_of[r["stock_name"]]
+            name = f"{r['strategy_name']} · {r['stock_name']}"
+            if r.get("synthetic") and "p05" in pv.columns:
+                x = np.arange(len(pv))
+                fig.add_trace(go.Scatter(x=x, y=pv["p95"] / initial_cash * 100, line=dict(width=0),
+                                         showlegend=False, hoverinfo="skip"), row, col)
+                fig.add_trace(go.Scatter(x=x, y=pv["p05"] / initial_cash * 100, line=dict(width=0), fill="tonexty",
+                                         fillcolor=rgba(c, 0.12), showlegend=False, hoverinfo="skip"), row, col)
+                y = pv["portfolio_value"] / initial_cash * 100
+                fig.add_trace(go.Scatter(x=x, y=y, name=name, legendgroup=name, showlegend=name not in shown,
+                                         line=dict(color=c, width=2, dash=d),
+                                         hovertemplate="%{x}일차 %{y:.1f}<extra>" + name + " 중앙값</extra>"), row, col)
+                fig.update_xaxes(title_text="거래일", row=row, col=col)
+            else:
+                y = pv["portfolio_value"] / initial_cash * 100
+                fig.add_trace(go.Scatter(x=y.index, y=y, name=name, legendgroup=name, showlegend=name not in shown,
+                                         line=dict(color=c, width=2, dash=d),
+                                         hovertemplate="%{x|%Y-%m-%d} %{y:.1f}<extra>" + name + "</extra>"), row, col)
+            shown.add(name)
+        fig.add_hline(y=100, line=dict(color=REFERENCE, width=1), row=row, col=col)
+    n_leg = len({f"{r['strategy_name']} · {r['stock_name']}" for r in ok})
+    leg_h = 24 * ((n_leg + 1) // 2) + 40
+    fig.update_layout(template="plotly_white", height=300 * nrows + leg_h + 40,
+                      margin=dict(l=10, r=10, t=40, b=leg_h),
+                      legend=dict(orientation="h", y=-0.04 - leg_h / (300 * nrows + leg_h + 40), yanchor="top",
+                                  x=0, xanchor="left"),
+                      font=dict(size=12, color=INK), hovermode="closest")
+    fig.update_annotations(font=dict(size=12, color=INK), yshift=4)
+    fig.update_yaxes(gridcolor=GRID)
+    fig.update_yaxes(title_text="시작 = 100", col=1)
+    fig.update_xaxes(showgrid=False)
+    return fig
+
+
 def render_strategy_comparison():
     # 헤더는 채팅 안내 메시지로 이동
 
     with st.sidebar:
-        st.markdown("### :material/settings: 비교 설정")
+        st.markdown("### 비교 설정")
 
         all_strategies = list_strategies_with_defs()
         if not all_strategies:
@@ -301,7 +354,7 @@ def render_strategy_comparison():
             return
 
         selected_strat_names = st.multiselect(
-            ":material/auto_awesome_motion: 비교할 전략",
+            "비교할 전략",
             options=[s["name"] for s in all_strategies],
             default=[all_strategies[0]["name"]] if all_strategies else []
         )
@@ -311,7 +364,7 @@ def render_strategy_comparison():
 
         all_stock_names = [s['Name'] for s in MAJOR_KOSPI_STOCKS]
         selected_stock_names = st.multiselect(
-            ":material/candlestick_chart: 분석 대상 종목",
+            "분석 대상 종목",
             options=all_stock_names,
             default=["삼성전자", "SK하이닉스"]
         )
@@ -319,7 +372,7 @@ def render_strategy_comparison():
 
         st.divider()
 
-        st.markdown("#### :material/schedule: 시나리오 (기간) 선택")
+        st.markdown("#### 시나리오 (기간) 선택")
         preset_options = list(PREDEFINED_SCENARIOS.keys())
         chosen_presets = st.multiselect(
             "프리셋 시나리오",
@@ -350,7 +403,7 @@ def render_strategy_comparison():
         st.divider()
 
         # ── 가상 시나리오 (시뮬레이션) ─────────────────────────
-        st.markdown("#### :material/science: 가상 시나리오 (시뮬레이션)")
+        st.markdown("#### 가상 시나리오 (시뮬레이션)")
         use_synthetic = st.toggle("가상 시나리오 추가", value=False, key="cmp_use_synth")
 
         if use_synthetic and selected_stocks:
@@ -405,12 +458,12 @@ def render_strategy_comparison():
             st.info("종목을 먼저 선택해 주세요.")
         st.divider()
 
-        with st.expander(":material/tune: 실행 파라미터", expanded=False):
+        with st.expander("실행 파라미터", expanded=False):
             initial_cash = st.number_input("초기 자산 (원)", value=10_000_000, step=1_000_000)
             signal_buy_qty = st.number_input("기본 매수 수량 (주)", value=10, min_value=1)
             allow_short = st.toggle("공매도 허용", value=False)
             if allow_short:
-                st.caption("⚠️ 공매도 허용 시 pct 매도 모드 전략은 fixed로 자동 전환됩니다.")
+                st.caption("공매도 허용 시 pct 매도 모드 전략은 fixed로 자동 전환됩니다.")
             st.caption("매수 수량·공매도는 전략 파일에 값이 없을 때만 쓰입니다.")
             execution = st.selectbox(
                 "체결 시점", ["next_open", "close"],
@@ -478,8 +531,8 @@ def render_strategy_comparison():
             "기간": f"{r['scenario_start']} ~ {r['scenario_end']}",
             "총 수익률(%)": round(m.get("total_return", 0), 2),
             "수익률 5~95%": f"{d['p05']:+.1f} ~ {d['p95']:+.1f}" if d else "-",
-            "손실 확률(%)": round((1 - d["p_positive"]) * 100, 1) if d else None,
-            "단순보유 초과 확률(%)": round(d["p_beat_bench"] * 100, 1) if d and "p_beat_bench" in d else None,
+            "손실 확률(%)": f"{(1 - d['p_positive']) * 100:.1f}" if d else "-",
+            "단순보유 초과 확률(%)": f"{d['p_beat_bench'] * 100:.1f}" if d and "p_beat_bench" in d else "-",
             "MDD(%)": round(m.get("max_drawdown", 0), 2),
             "승률(%)": round(m.get("win_rate", 0), 1),
             "샤프": round(m.get("sharpe", 0), 2),
@@ -502,7 +555,7 @@ def render_strategy_comparison():
         content_blocks.append(ContentBlock(
             kind="dataframe",
             data=display_df.to_dict("records"),
-            title="📊 전체 성과 요약",
+            title="전체 성과 요약",
             collapsible=True,
             expanded=True,
         ))
@@ -517,9 +570,9 @@ def render_strategy_comparison():
         content_blocks.append(ContentBlock(
             kind="markdown",
             data=(
-                f"🏆 **최고 조합**: `{best['전략']}` × `{best['종목']}` × `{best['시나리오']}` "
+                f"**최고 조합**: `{best['전략']}` × `{best['종목']}` × `{best['시나리오']}` "
                 f"— 수익률 **{best['총 수익률(%)']:.2f}%** | MDD {best['MDD(%)']:.2f}%\n\n"
-                f"⚠️ **최저 조합**: `{worst['전략']}` × `{worst['종목']}` × `{worst['시나리오']}` "
+                f"**최저 조합**: `{worst['전략']}` × `{worst['종목']}` × `{worst['시나리오']}` "
                 f"— 수익률 **{worst['총 수익률(%)']:.2f}%** | MDD {worst['MDD(%)']:.2f}%"
             ),
         ))
@@ -529,78 +582,48 @@ def render_strategy_comparison():
         content_blocks.append(ContentBlock(
             kind="plotly",
             data=fig_hm.to_dict(),
-            title="🗺️ 전략 × 종목 히트맵",
+            title="전략 × 종목 히트맵",
             collapsible=True,
             expanded=False,
         ))
 
-        # 가상 시나리오: 경로별 수익률 분포
+        strat_order = list(dict.fromkeys(r["strategy_name"] for r in results if r["status"] == "Success"))
+        stock_order = list(dict.fromkeys(r["stock_name"] for r in results if r["status"] == "Success"))
+        color_of = {n: CATEGORICAL[i % len(CATEGORICAL)] for i, n in enumerate(strat_order)}
+        dash_of = {n: DASHES[i % len(DASHES)] for i, n in enumerate(stock_order)}
+
+        # 가상 시나리오: 경로별 수익률 분포 (색 = 전략)
         sim_results = [r for r in results if r.get("dist") and r["status"] == "Success"]
         if sim_results:
             fig_box = go.Figure()
             for r in sim_results:
+                c = color_of[r["strategy_name"]]
                 fig_box.add_trace(go.Box(y=r["path_returns"], name=f"{r['strategy_name']}<br>{r['stock_name']}",
-                                         boxpoints=False))
-            fig_box.add_hline(y=0, line_dash="dot", line_color="gray")
+                                         boxpoints=False, marker_color=c, line=dict(color=c, width=1.5),
+                                         fillcolor=rgba(c, 0.25)))
+            fig_box.add_hline(y=0, line=dict(color=INK, width=1))
             fig_box.update_layout(template="plotly_white", height=420, yaxis_title="경로별 총 수익률 (%)",
                                   showlegend=False, margin=dict(l=10, r=10, t=30, b=10))
+            fig_box.update_yaxes(gridcolor=GRID, ticksuffix="%")
             info = sim_results[0].get("sim_info", {})
             content_blocks.append(ContentBlock(
                 kind="plotly",
                 data=fig_box.to_dict(),
-                title="🎲 가상 시나리오 수익률 분포",
+                title="가상 시나리오 수익률 분포",
                 comment=(f"{sim_results[0]['scenario_name']} · 과거 {info.get('hist_days', '?')}거래일 기준 "
                          f"(연 변동성 {info.get('hist_ann_vol', 0) * 100:.0f}%). 상자 = 25~75%, 수염 = 1.5 IQR."),
                 collapsible=True,
                 expanded=True,
             ))
 
-        # 누적 수익률 차트 (필터 없이 전체 표시)
-        fig_cmp = go.Figure()
-        colors = px.colors.qualitative.Plotly
-        color_idx = 0
-        for r in results:
-            if r["status"] != "Success":
-                continue
-            pv = r["portfolio_value"]
-            if pv is None or pv.empty:
-                continue
-            pv_series = pv["portfolio_value"]
-            norm_pv = (pv_series / initial_cash) * 100
-            is_sim = r.get("synthetic", False)
-            if is_sim and "p05" in pv.columns:
-                fig_cmp.add_trace(go.Scatter(x=pv.index, y=pv["p95"] / initial_cash * 100, line=dict(width=0),
-                                             showlegend=False, hoverinfo="skip"))
-                fig_cmp.add_trace(go.Scatter(x=pv.index, y=pv["p05"] / initial_cash * 100, line=dict(width=0),
-                                             fill="tonexty", fillcolor="rgba(120,120,120,0.15)",
-                                             name=f"{r['strategy_name']} | {r['stock_name']} | 5~95%", hoverinfo="skip"))
-            fig_cmp.add_trace(go.Scatter(
-                x=pv_series.index,
-                y=norm_pv,
-                name=f"{r['strategy_name']} | {r['stock_name']} | {r['scenario_name']}",
-                line=dict(
-                    color=colors[color_idx % len(colors)],
-                    width=1.5,
-                    dash="dash" if is_sim else "solid",
-                ),
-            ))
-            color_idx += 1
-
-        fig_cmp.update_layout(
-            template="plotly_white",
-            height=550,
-            xaxis_title="날짜",
-            yaxis_title="정규화된 성과 (Base=100)",
-            hovermode="x unified",
-            legend=dict(orientation="v", yanchor="top", y=1, xanchor="left", x=1.01)
-        )
-        fig_cmp.add_hline(y=100, line_dash="dot", line_color="gray", annotation_text="기준선(100)")
+        # 누적 수익률: 시나리오마다 작은 차트 하나 (색 = 전략, 선 모양 = 종목)
         content_blocks.append(ContentBlock(
             kind="plotly",
-            data=fig_cmp.to_dict(),
-            title="📈 누적 수익률 비교",
+            data=_cumulative_facets(results, initial_cash, color_of, dash_of).to_dict(),
+            title="누적 수익률 비교",
+            comment="시나리오별로 나눴습니다. 색은 전략, 선 모양은 종목입니다. 가상 시나리오는 경로 중앙값과 5~95% 범위입니다.",
             collapsible=True,
-            expanded=False,
+            expanded=True,
         ))
 
     # ── AI 분석 섹션 (탭 밖) ──────────────────────────────────

@@ -443,9 +443,14 @@ def backtest(
         elif is_buy and can_fill:
             do_buy(date, close, int(signal_buy_qty), "BUY", close)
 
-        # A sell signal can only act when there is a position (or shorting is allowed);
-        # skipping it otherwise avoids re-evaluating position-dependent rules every flat day.
-        can_sell = st["holdings"] > 0 or allow_short or (next_open and pending_buy)
+        # A sell signal acts only on a position that existed when the signal was formed.
+        # - Flat: nothing to sell (and avg_cost_basis is 0, so "Close <= avg_cost_basis x 0.93"
+        #   would be true every flat day).
+        # - Buy signal on the same day: the sell is ignored; otherwise the new shares would be
+        #   bought and sold at the same price, paying costs for nothing.
+        # Short-selling strategies keep the old behaviour (a sell may open a short).
+        buy_now = pending_buy if next_open else is_buy
+        can_sell = (st["holdings"] > 0 and not buy_now) or allow_short
         is_sell = can_sell and signal_today(
             i, date, sell_rule_group, sell_signal_static, has_dynamic_sell, lb_sell, sell_signal_rec)
         if next_open:

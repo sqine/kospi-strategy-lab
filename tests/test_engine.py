@@ -165,3 +165,37 @@ def test_col_b_multiplier_take_profit():
     assert _compute_primary(df, rule).tolist() == [False, False, True, True]
     rule.pop("col_b_mult")
     assert _compute_primary(df, rule).tolist() == [True] * 4
+
+
+def test_no_same_day_round_trip_and_no_sell_while_flat():
+    """A stop-loss on avg_cost_basis must not fire while flat, and a buy is never sold at its own fill."""
+    import numpy as np
+    import pandas as pd
+    from src.entities.strategy.engine import backtest
+    idx = pd.bdate_range("2024-01-01", periods=120)
+    close = pd.Series(100 + np.sin(np.arange(120) / 5) * 10, index=idx)
+    df = pd.DataFrame({"Open": close, "High": close * 1.01, "Low": close * 0.99, "Close": close,
+                       "Volume": 1000, "rsi14": np.where(np.arange(120) % 15 == 0, 20, 50)}, index=idx)
+    strat = {"buy_mode": "signal", "signal_buy_qty": 10,
+             "buy_signal": {"logic": "AND", "conditions": [
+                 {"type": "compare", "col_a": "rsi14", "op": "<=", "use_constant": True, "constant_value": 30}]},
+             "sell_signal": {"logic": "OR", "conditions": [
+                 {"type": "compare", "col_a": "Close", "op": ">=", "col_b": "avg_cost_basis", "col_b_mult": 1.1},
+                 {"type": "compare", "col_a": "Close", "op": "<=", "col_b": "avg_cost_basis", "col_b_mult": 0.93}]}}
+    for execution in ("next_open", "close"):
+        res = backtest(df, strat["buy_signal"], strat["sell_signal"], initial_cash=1_000_000, signal_buy_qty=10,
+                       sell_mode="pct", sell_pct=1.0, execution=execution)
+        t = res["trades"]
+        buys = t[t["action"] == "BUY"]
+        sells = t[t["action"].str.startswith("SELL")]
+        assert len(buys) > 0
+        same_day = set(buys.index) & set(sells.index)
+        assert not same_day, (execution, same_day)
+
+    # same-day buy and static sell signal: the buy stands, the sell waits
+    strat2 = {"buy_mode": "signal", "signal_buy_qty": 10,
+              "buy_signal": {"logic": "AND", "conditions": [{"type": "always"}]},
+              "sell_signal": {"logic": "AND", "conditions": [{"type": "always"}]}}
+    res = backtest(df.iloc[:10], strat2["buy_signal"], strat2["sell_signal"], initial_cash=1_000_000,
+                   signal_buy_qty=10, sell_mode="pct", sell_pct=1.0)
+    assert res["metrics"]["n_exits"] <= 1          # only the forced close at the end
