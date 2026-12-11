@@ -2,16 +2,11 @@
 import glob
 import json
 
-import warnings
-
-with warnings.catch_warnings():
-    warnings.simplefilter("ignore")
-    import google.generativeai as genai
 import pytest
 
 from src.agents.tool_agent import ToolAgent
 from src.agents.tools.strategy_tools import (
-    STRATEGY_READ_ONLY_TOOLS, apply_strategy, column_catalog, create_strategy_tool_executor,
+    STRATEGY_READ_ONLY_TOOLS, apply_strategy, build_strategy_tool_declarations, column_catalog, create_strategy_tool_executor,
     describe_strategy_action, make_strategy_validator, validate_strategy,
 )
 
@@ -105,34 +100,26 @@ def test_pending_description_is_readable():
     assert "ma5이(가) ma20 상향 돌파" in text and "보유 30일 이상" in text and "백테스트" in text
 
 
-# ── ToolAgent loop with a stubbed Gemini model ───────────────────────────────
+# ── ToolAgent loop with a scripted provider (works the same for every LLM) ───
 
-class _Resp:
-    def __init__(self, parts):
-        self.candidates = [type("C", (), {"content": genai.protos.Content(role="model", parts=parts)})()]
-        self.text = "".join(p.text for p in parts if p.text)
+from src.agents.llm import Reply, ToolCall
 
 
-def _call(name, **args):
-    return genai.protos.Part(function_call=genai.protos.FunctionCall(name=name, args=args))
+class ScriptedProvider:
+    def __init__(self, replies):
+        self.replies, self.seen = list(replies), []
+
+    def complete(self, system, messages, tools=None):
+        self.seen.append([dict(m) for m in messages])
+        return self.replies.pop(0)
 
 
-class _StubModel:
-    def __init__(self, responses):
-        self.responses, self.seen = list(responses), []
-
-    def generate_content(self, contents):
-        self.seen.append(list(contents))
-        return self.responses.pop(0)
-
-
-def _agent(state, responses):
-    agent = ToolAgent("StrategyAnalyst", "test", tools=[object()],
+def _agent(state, replies):
+    agent = ToolAgent("StrategyAnalyst", "test", tools=build_strategy_tool_declarations(),
                       tool_executor=create_strategy_tool_executor(COLS, state),
                       read_only_tools=STRATEGY_READ_ONLY_TOOLS,
                       describe_fn=lambda n, a: describe_strategy_action(n, a, COLS),
-                      validator=make_strategy_validator(COLS))
-    agent.model = _StubModel(responses)
+                      validator=make_strategy_validator(COLS), provider=ScriptedProvider(replies))
     return agent
 
 
@@ -142,32 +129,42 @@ def test_agent_fixes_invalid_proposal_before_asking_user():
         {"type": "compare", "col_a": "rsi14", "op": "<", "constant_value": 30}]}})
     state = {"current_strat": {}}
     agent = _agent(state, [
-        _Resp([_call("get_strategy_columns", keyword="rsi")]),
-        _Resp([genai.protos.Part(text="RSI 전략을 제안합니다."), _call("propose_strategy", strategy_json=bad, summary="s")]),
-        _Resp([_call("propose_strategy", strategy_json=good, summary="s", run_backtest=True)]),
+        Reply("", [ToolCall("get_strategy_columns", {"keyword": "rsi"})]),
+        Reply("RSI 전략을 제안합니다.", [ToolCall("propose_strategy", {"strategy_json": bad, "summary": "s"})]),
+        Reply("", [ToolCall("propose_strategy", {"strategy_json": good, "summary": "s", "run_backtest": True})]),
     ])
     out = agent.propose_actions("ctx", "RSI 30 아래에서 사줘")
     assert len(out["pending_actions"]) == 1
     assert "rsi14" in out["pending_actions"][0]["args"]["strategy_json"]
     assert state["current_strat"] == {}                 # nothing applied before approval
-    # the validation error was sent back to the model
-    assert "RSI" in str(agent.model.seen[2][-1])
-    # approval executes it
-    agent.model.responses.append(_Resp([genai.protos.Part(text="적용했습니다.")]))
+    # the column lookup result and the validation error were sent back to the model
+    third_call = agent.provider.seen[2]
+    assert third_call[2]["role"] == "tool" and "rsi14" in str(third_call[2]["content"])
+    assert third_call[-1]["role"] == "tool" and "RSI" in str(third_call[-1]["content"]["errors"])
+    # approval executes it; the tool result answers the pending call id
+    agent.provider.replies.append(Reply("적용했습니다.", []))
     final, executed = agent.execute_pending(out["pending_actions"], out["contents"])
     assert executed[0]["result"]["success"] and state["current_strat"]["name"] == "RSI 과매도"
     assert state["strategy_run_backtest"] is True and final == "적용했습니다."
+    last = agent.provider.seen[-1][-1]
+    assert last["role"] == "tool" and last["tool_call_id"] == out["pending_actions"][0]["call_id"]
 
 
 def test_agent_gives_up_cleanly_after_repeated_invalid_proposals():
     bad = json.dumps({"buy_signal": {"conditions": [{"type": "compare", "col_a": "zzz", "op": "<", "constant_value": 1}]}})
-    agent = _agent({"current_strat": {}}, [_Resp([_call("propose_strategy", strategy_json=bad, summary="s")])
+    agent = _agent({"current_strat": {}}, [Reply("", [ToolCall("propose_strategy", {"strategy_json": bad, "summary": "s"})])
                                            for _ in range(ToolAgent.MAX_TOOL_ROUNDS)])
     out = agent.propose_actions("ctx", "q")
     assert out["pending_actions"] == [] and "검증" in out["response"]
 
 
 def test_plain_text_answer_has_no_actions():
-    agent = _agent({"current_strat": {}}, [_Resp([genai.protos.Part(text="샤프 비율은 ...")])])
+    agent = _agent({"current_strat": {}}, [Reply("샤프 비율은 ...", [])])
     out = agent.propose_actions("ctx", "샤프가 뭐야?")
     assert out["pending_actions"] == [] and out["response"].startswith("샤프")
+
+
+def test_no_provider_means_ai_off():
+    agent = ToolAgent("A", "r", tools=[], provider=None, config={"provider": "openai"})
+    if agent.provider is None:          # no OPENAI_API_KEY in the test environment
+        assert "꺼져" in agent.propose_actions("c", "q")["response"]

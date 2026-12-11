@@ -12,6 +12,9 @@ pandas-datareader
 statsmodels
 scikit-learn
 arch
-google-generativeai
+google-genai>=1.30
+openai>=1.60
+anthropic>=0.60
 pytest
 tabulate
+pykrx

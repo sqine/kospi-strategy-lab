@@ -54,8 +54,8 @@ def load_ai_config():
             with open(AI_CONFIG_PATH, "r") as f:
                 return json.load(f)
         except Exception:
-            return {"model_name": "gemini-3.1-flash-lite-preview"}
-    return {"model_name": "gemini-3.1-flash-lite-preview"}
+            return {"provider": "gemini", "model_name": "gemini-3.1-flash-lite-preview"}
+    return {"provider": "gemini", "model_name": "gemini-3.1-flash-lite-preview"}
 
 
 def save_ai_config(config):
@@ -236,26 +236,38 @@ def render_settings_page():
                     st.error(f"❌ 수집 중 예상치 못한 오류 발생: {e}")
 
     with tab4:
-        st.subheader("🪐 AI Model Configuration")
-        st.write("전문가 분석(Macro Analysis 등)에 사용할 Gemini 모델을 설정합니다.")
+        st.subheader("AI 모델")
+        st.write("채팅 에이전트가 쓸 모델을 고릅니다. API 키는 .env에 넣습니다 "
+                 "(GOOGLE_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY). 로컬 모델은 키가 필요 없습니다.")
+        from src.agents.llm import PROVIDERS, provider_status
 
         ai_config = st.session_state.ai_config
-        model_options = [
-            "gemini-3.1-flash-lite-preview",
-            "gemini-3.1-pro-preview",
-            "gemini-2.5-computer-use-preview-10-2025"
-        ]
-
-        current_model = ai_config.get("model_name", "gemini-3.1-flash-lite-preview")
-        if current_model not in model_options:
-            model_options.append(current_model)
-
-        selected_model = st.selectbox("Gemini 모델 선택", model_options, index=model_options.index(current_model))
+        names = list(PROVIDERS)
+        cur_provider = ai_config.get("provider", "gemini")
+        provider = st.selectbox("제공자", names, index=names.index(cur_provider) if cur_provider in names else 0,
+                                format_func=lambda p: PROVIDERS[p]["label"], key="ai_provider")
+        meta = PROVIDERS[provider]
+        models = list(meta["models"])
+        cur_model = ai_config.get("model_name") if provider == cur_provider else meta["default_model"]
+        if cur_model and cur_model not in models:
+            models.append(cur_model)
+        model = st.selectbox("모델", models, index=models.index(cur_model) if cur_model in models else 0, key="ai_model")
+        custom = st.text_input("다른 모델 이름 (선택)", value="", key="ai_model_custom",
+                               help="목록에 없는 모델을 쓰려면 정확한 이름을 입력하세요.")
+        base_url = ""
+        if provider in ("ollama", "openai"):
+            base_url = st.text_input("서버 주소 (선택)", key="ai_base_url",
+                                     value=ai_config.get("base_url", meta.get("base_url", "")) if provider == cur_provider
+                                     else meta.get("base_url", ""),
+                                     help="OpenAI 호환 서버(Ollama, LM Studio, vLLM 등)의 /v1 주소. OpenAI 본 서버는 비워 두세요.")
+        st.caption(provider_status({"provider": provider, "base_url": base_url}))
 
         if st.button("AI 설정 저장"):
-            st.session_state.ai_config["model_name"] = selected_model
-            save_ai_config(st.session_state.ai_config)
-            if "macro_agent" in st.session_state:
-                del st.session_state.macro_agent
-            st.success(f"AI 모델이 '{selected_model}'로 성공적으로 변경되었습니다.")
-            st.rerun()
+            new_cfg = {"provider": provider, "model_name": (custom.strip() or model)}
+            if base_url:
+                new_cfg["base_url"] = base_url.strip()
+            st.session_state.ai_config = new_cfg
+            save_ai_config(new_cfg)
+            for k in [k for k in st.session_state.keys() if str(k).endswith("_agent")]:
+                del st.session_state[k]      # agents are rebuilt with the new model
+            st.success(f"저장했습니다: {PROVIDERS[provider]['label']} · {new_cfg['model_name']}")

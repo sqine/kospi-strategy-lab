@@ -282,20 +282,18 @@ def render_chat_page(
 
     if need_init:
         importlib.reload(agent_manager)
-        model_name = st.session_state.ai_config.get(
-            "model_name", "gemini-3.1-flash-lite-preview"
-        )
+        ai_config = st.session_state.ai_config
         if use_tools:
             from src.agents.tool_agent import ToolAgent
             st.session_state[agent_key] = ToolAgent(
                 agent_name, agent_role,
                 tools=tools, tool_executor=tool_executor,
-                model_name=model_name,
+                config=ai_config,
                 **(agent_options or {}),
             )
         else:
             st.session_state[agent_key] = agent_manager.Agent(
-                agent_name, agent_role, model_name=model_name
+                agent_name, agent_role, config=ai_config
             )
 
     if history_key not in st.session_state:

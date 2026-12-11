@@ -44,5 +44,5 @@ Legend: `[x]` done · `[ ]` open · **P0** wrong or misleading results · **P1**
 
 ## 5. Other
 
-- [ ] **P2** Pluggable LLM providers (Gemini, OpenAI, Claude, local/Ollama). `google.generativeai` has reached end of support.
+- [x] **P2** Pluggable LLM providers (Gemini, OpenAI, Claude, local/Ollama). `google.generativeai` has reached end of support. → `src/agents/llm.py`: one `complete()` interface over google-genai, OpenAI, Anthropic and any OpenAI-compatible server; tools are JSON Schema `ToolSpec`s; provider chosen in Settings.
 - [ ] **P2** README: chat usage guide with screenshots, repositioned around robustness testing.

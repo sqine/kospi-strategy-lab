@@ -9,7 +9,7 @@ import json
 import os
 import pandas as pd
 import streamlit as st
-import google.generativeai as genai
+from src.agents.llm import ToolSpec
 
 # ─── 지표 ID 매핑 (자연어 → 컬럼명) ──────────────────────────────────────────
 
@@ -76,189 +76,73 @@ def _resolve_indicator(raw: str) -> str | None:
 # ─── Gemini Function Declarations ────────────────────────────────────────────
 
 def build_screener_tool_declarations():
-    """Gemini API에 전달할 Tool 선언 리스트를 생성."""
-    return [
-        genai.protos.Tool(
-            function_declarations=[
-                genai.protos.FunctionDeclaration(
-                    name="set_filter",
-                    description=(
-                        "스크리너 필터의 min/max 값을 설정합니다. "
-                        "이미 존재하는 필터의 범위를 변경할 때 사용합니다."
-                    ),
-                    parameters=genai.protos.Schema(
-                        type=genai.protos.Type.OBJECT,
-                        properties={
-                            "indicator": genai.protos.Schema(
-                                type=genai.protos.Type.STRING,
-                                description="지표 ID (예: RSI_14, Pct_Change_1D, MA_20, Close, Volume)",
-                            ),
-                            "min_value": genai.protos.Schema(
-                                type=genai.protos.Type.NUMBER,
-                                description="필터 최소값. 생략 시 기존값 유지.",
-                            ),
-                            "max_value": genai.protos.Schema(
-                                type=genai.protos.Type.NUMBER,
-                                description="필터 최대값. 생략 시 기존값 유지.",
-                            ),
-                        },
-                        required=["indicator"],
-                    ),
-                ),
-                genai.protos.FunctionDeclaration(
-                    name="add_filter",
-                    description=(
-                        "새로운 스크리너 필터를 추가합니다. "
-                        "아직 필터 목록에 없는 지표에 조건을 추가할 때 사용합니다."
-                    ),
-                    parameters=genai.protos.Schema(
-                        type=genai.protos.Type.OBJECT,
-                        properties={
-                            "indicator": genai.protos.Schema(
-                                type=genai.protos.Type.STRING,
-                                description="지표 ID (예: RSI_14, Pct_Change_5D, BB_pctb)",
-                            ),
-                            "min_value": genai.protos.Schema(
-                                type=genai.protos.Type.NUMBER,
-                                description="필터 최소값",
-                            ),
-                            "max_value": genai.protos.Schema(
-                                type=genai.protos.Type.NUMBER,
-                                description="필터 최대값",
-                            ),
-                        },
-                        required=["indicator", "min_value", "max_value"],
-                    ),
-                ),
-                genai.protos.FunctionDeclaration(
-                    name="remove_filter",
-                    description="스크리너에서 특정 필터를 제거합니다.",
-                    parameters=genai.protos.Schema(
-                        type=genai.protos.Type.OBJECT,
-                        properties={
-                            "indicator": genai.protos.Schema(
-                                type=genai.protos.Type.STRING,
-                                description="제거할 지표 ID",
-                            ),
-                        },
-                        required=["indicator"],
-                    ),
-                ),
-                genai.protos.FunctionDeclaration(
-                    name="toggle_filter",
-                    description="필터를 활성화하거나 비활성화합니다.",
-                    parameters=genai.protos.Schema(
-                        type=genai.protos.Type.OBJECT,
-                        properties={
-                            "indicator": genai.protos.Schema(
-                                type=genai.protos.Type.STRING,
-                                description="지표 ID",
-                            ),
-                            "active": genai.protos.Schema(
-                                type=genai.protos.Type.BOOLEAN,
-                                description="True면 활성화, False면 비활성화",
-                            ),
-                        },
-                        required=["indicator", "active"],
-                    ),
-                ),
-                genai.protos.FunctionDeclaration(
-                    name="get_current_filters",
-                    description="현재 설정된 모든 필터와 그 상태(활성/비활성, min/max)를 조회합니다.",
-                    parameters=genai.protos.Schema(
-                        type=genai.protos.Type.OBJECT,
-                        properties={},
-                    ),
-                ),
-                genai.protos.FunctionDeclaration(
-                    name="get_available_indicators",
-                    description="필터로 사용할 수 있는 지표 목록을 조회합니다.",
-                    parameters=genai.protos.Schema(
-                        type=genai.protos.Type.OBJECT,
-                        properties={},
-                    ),
-                ),
-                genai.protos.FunctionDeclaration(
-                    name="get_screener_results",
-                    description="현재 필터 설정으로 스크리닝된 결과를 조회합니다.",
-                    parameters=genai.protos.Schema(
-                        type=genai.protos.Type.OBJECT,
-                        properties={
-                            "top_n": genai.protos.Schema(
-                                type=genai.protos.Type.INTEGER,
-                                description="상위 N개 종목만 반환 (기본값: 10)",
-                            ),
-                        },
-                    ),
-                ),
-                genai.protos.FunctionDeclaration(
-                    name="add_to_watchlist",
-                    description=(
-                        "종목을 관심 목록에 추가합니다. "
-                        "종목 코드 리스트와 목록 이름을 받습니다. "
-                        "목록이 없으면 자동 생성됩니다."
-                    ),
-                    parameters=genai.protos.Schema(
-                        type=genai.protos.Type.OBJECT,
-                        properties={
-                            "watchlist_name": genai.protos.Schema(
-                                type=genai.protos.Type.STRING,
-                                description="관심 목록 이름 (예: '방산주', '에너지', '내 관심종목')",
-                            ),
-                            "stock_codes": genai.protos.Schema(
-                                type=genai.protos.Type.STRING,
-                                description="추가할 종목 코드들 (쉼표 구분, 예: '005930,000660,035420')",
-                            ),
-                        },
-                        required=["watchlist_name", "stock_codes"],
-                    ),
-                ),
-                genai.protos.FunctionDeclaration(
-                    name="list_watchlists",
-                    description="저장된 모든 관심 목록과 포함 종목을 조회합니다.",
-                    parameters=genai.protos.Schema(
-                        type=genai.protos.Type.OBJECT,
-                        properties={},
-                    ),
-                ),
-                genai.protos.FunctionDeclaration(
-                    name="remove_from_watchlist",
-                    description="관심 목록에서 특정 종목을 제거하거나, 관심 목록 자체를 삭제합니다.",
-                    parameters=genai.protos.Schema(
-                        type=genai.protos.Type.OBJECT,
-                        properties={
-                            "watchlist_name": genai.protos.Schema(
-                                type=genai.protos.Type.STRING,
-                                description="관심 목록 이름",
-                            ),
-                            "stock_codes": genai.protos.Schema(
-                                type=genai.protos.Type.STRING,
-                                description="제거할 종목 코드 (쉼표 구분). 비우면 목록 자체를 삭제합니다.",
-                            ),
-                        },
-                        required=["watchlist_name"],
-                    ),
-                ),
-                genai.protos.FunctionDeclaration(
-                    name="classify_by_sector",
-                    description=(
-                        "스냅샷의 모든 종목을 섹터(업종)별로 분류하여 관심 목록을 자동 생성합니다. "
-                        "기존 관심 목록을 모두 삭제하고 섹터별로 새 관심 목록을 만듭니다."
-                    ),
-                    parameters=genai.protos.Schema(
-                        type=genai.protos.Type.OBJECT,
-                        properties={
-                            "clear_existing": genai.protos.Schema(
-                                type=genai.protos.Type.BOOLEAN,
-                                description="True이면 기존 관심 목록을 모두 삭제 후 생성 (기본값: True)",
-                            ),
-                        },
-                    ),
-                ),
-            ]
-        )
-    ]
+    """Screener tools as provider-neutral ToolSpecs (JSON Schema parameters)."""
+    return [ToolSpec(**spec) for spec in _SCREENER_TOOL_SPECS]
 
+
+_SCREENER_TOOL_SPECS = [{'name': 'set_filter',
+  'description': '스크리너 필터의 min/max 값을 설정합니다. 이미 존재하는 필터의 범위를 변경할 때 사용합니다.',
+  'parameters': {'type': 'object',
+                 'properties': {'min_value': {'type': 'number', 'description': '필터 최소값. 생략 시 기존값 유지.'},
+                                'max_value': {'type': 'number', 'description': '필터 최대값. 생략 시 기존값 유지.'},
+                                'indicator': {'type': 'string',
+                                              'description': '지표 ID (예: RSI_14, Pct_Change_1D, MA_20, Close, '
+                                                             'Volume)'}},
+                 'required': ['indicator']}},
+ {'name': 'add_filter',
+  'description': '새로운 스크리너 필터를 추가합니다. 아직 필터 목록에 없는 지표에 조건을 추가할 때 사용합니다.',
+  'parameters': {'type': 'object',
+                 'properties': {'min_value': {'type': 'number', 'description': '필터 최소값'},
+                                'max_value': {'type': 'number', 'description': '필터 최대값'},
+                                'indicator': {'type': 'string',
+                                              'description': '지표 ID (예: RSI_14, Pct_Change_5D, BB_pctb)'}},
+                 'required': ['indicator', 'min_value', 'max_value']}},
+ {'name': 'remove_filter',
+  'description': '스크리너에서 특정 필터를 제거합니다.',
+  'parameters': {'type': 'object',
+                 'properties': {'indicator': {'type': 'string', 'description': '제거할 지표 ID'}},
+                 'required': ['indicator']}},
+ {'name': 'toggle_filter',
+  'description': '필터를 활성화하거나 비활성화합니다.',
+  'parameters': {'type': 'object',
+                 'properties': {'active': {'type': 'boolean', 'description': 'True면 활성화, False면 비활성화'},
+                                'indicator': {'type': 'string', 'description': '지표 ID'}},
+                 'required': ['indicator', 'active']}},
+ {'name': 'get_current_filters',
+  'description': '현재 설정된 모든 필터와 그 상태(활성/비활성, min/max)를 조회합니다.',
+  'parameters': {'type': 'object', 'properties': {}}},
+ {'name': 'get_available_indicators',
+  'description': '필터로 사용할 수 있는 지표 목록을 조회합니다.',
+  'parameters': {'type': 'object', 'properties': {}}},
+ {'name': 'get_screener_results',
+  'description': '현재 필터 설정으로 스크리닝된 결과를 조회합니다.',
+  'parameters': {'type': 'object',
+                 'properties': {'top_n': {'type': 'integer', 'description': '상위 N개 종목만 반환 (기본값: 10)'}}}},
+ {'name': 'add_to_watchlist',
+  'description': '종목을 관심 목록에 추가합니다. 종목 코드 리스트와 목록 이름을 받습니다. 목록이 없으면 자동 생성됩니다.',
+  'parameters': {'type': 'object',
+                 'properties': {'watchlist_name': {'type': 'string',
+                                                   'description': "관심 목록 이름 (예: '방산주', '에너지', '내 관심종목')"},
+                                'stock_codes': {'type': 'string',
+                                                'description': '추가할 종목 코드들 (쉼표 구분, 예: '
+                                                               "'005930,000660,035420')"}},
+                 'required': ['watchlist_name', 'stock_codes']}},
+ {'name': 'list_watchlists',
+  'description': '저장된 모든 관심 목록과 포함 종목을 조회합니다.',
+  'parameters': {'type': 'object', 'properties': {}}},
+ {'name': 'remove_from_watchlist',
+  'description': '관심 목록에서 특정 종목을 제거하거나, 관심 목록 자체를 삭제합니다.',
+  'parameters': {'type': 'object',
+                 'properties': {'watchlist_name': {'type': 'string', 'description': '관심 목록 이름'},
+                                'stock_codes': {'type': 'string',
+                                                'description': '제거할 종목 코드 (쉼표 구분). 비우면 목록 자체를 삭제합니다.'}},
+                 'required': ['watchlist_name']}},
+ {'name': 'classify_by_sector',
+  'description': '스냅샷의 모든 종목을 섹터(업종)별로 분류하여 관심 목록을 자동 생성합니다. 기존 관심 목록을 모두 삭제하고 섹터별로 새 관심 목록을 만듭니다.',
+  'parameters': {'type': 'object',
+                 'properties': {'clear_existing': {'type': 'boolean',
+                                                   'description': 'True이면 기존 관심 목록을 모두 삭제 후 생성 (기본값: '
+                                                                  'True)'}}}}]
 
 # ─── 필터 저장 헬퍼 ───────────────────────────────────────────────────────────
 

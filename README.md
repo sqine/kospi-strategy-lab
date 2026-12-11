@@ -1,6 +1,6 @@
 # KOSPI Strategy Lab — chat-first strategy backtesting for Korean stocks
 
-KOSPI Strategy Lab is a Streamlit app for building rule-based trading strategies on Korean stocks, backtesting them, and comparing them across market regimes and simulated price paths. Every page is a chat: you run actions with buttons or slash commands (`/백테스트`, `/전략비교`), the results (metrics, charts, tables) are posted into the conversation, and a Gemini agent answers follow-up questions using the page's data as context.
+KOSPI Strategy Lab is a Streamlit app for building rule-based trading strategies on Korean stocks, backtesting them, and comparing them across market regimes and simulated price paths. Every page is a chat: you run actions with buttons or slash commands (`/백테스트`, `/전략비교`), the results (metrics, charts, tables) are posted into the conversation, and an LLM agent (Gemini, OpenAI, Claude, or a local model via Ollama) answers follow-up questions using the page's data as context.
 
 ![Example backtest](results/example_backtest/equity.png)
 
@@ -37,7 +37,7 @@ How the chat works:
 
 - **Slash commands** trigger page actions: `/분석`, `/비교`, `/백테스트`, `/저장`, `/전략비교`, `/갱신`, `/초기화`.
 - **Instant interpretation**: after a run, a rule-based interpreter (`src/widgets/ai_chat/data_interpreter.py`, no LLM call) grades the result and explains it in the chat.
-- **Gemini agent**: answers free-form questions with the current page data as context. On the Screener page it can call tools (`set_filter`, `add_filter`, `get_screener_results`, `add_to_watchlist`, `classify_by_sector`, …). Read-only tools run immediately; tools that change state wait for your approval.
+- **LLM agent**: answers free-form questions with the current page data as context. On the Screener page it can call tools (`set_filter`, `add_filter`, `get_screener_results`, `add_to_watchlist`, `classify_by_sector`, …). Read-only tools run immediately; tools that change state wait for your approval.
 - On the Strategy Builder page the agent explains and critiques results but **cannot edit rules itself** — rules are edited in the condition dialog.
 
 ## Quick start
@@ -84,7 +84,7 @@ PYTHONPATH=. streamlit run src/app.py         # http://localhost:8501
 
 | Variable | Needed for |
 |---|---|
-| `GOOGLE_API_KEY` | Chat agent (Gemini). Without it the app still runs, but chat answers are unavailable; the rule-based interpretation still appears. Model is set in `data/config/ai_config.json`. |
+| `GOOGLE_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | Chat agent. Only the key for the provider you pick is needed; a local OpenAI-compatible server (Ollama, LM Studio, vLLM) needs none. Choose provider, model and server address in **Settings → AI 모델** (saved to `data/config/ai_config.json`). Without a key the app still runs; chat answers are unavailable but the rule-based interpretation still appears. |
 | `KIS_APPKEY`, `KIS_SECRET`, `KIS_CANO`, `KIS_ACNT_PRDT_CD`, `KIS_MODE` | Investor-flow collection. Read-only quote endpoints; no orders are placed. |
 | `KRX_ID`, `KRX_PW` | Long investor-flow history via pykrx. KRX requires a (free) data.krx.co.kr login since 2025. The KIS API alone returns only about the last 30 trading days. |
 
@@ -374,7 +374,7 @@ src/
   entities/scenario/         simulated paths (block bootstrap, GARCH-t)
   entities/robustness/       benchmark, bootstrap intervals, sensitivity, walk-forward, regimes, report
   widgets/ai_chat/           chat UI, slash commands, rule-based interpreter
-  agents/                    Gemini agent, tool-calling agent, screener tools
+  agents/                    LLM providers (llm.py), tool-calling agent, strategy and screener tools
   analysis/indicators.py     indicator calculations
   data_pipeline/             collectors (FinanceDataReader, KIS, FRED/yfinance) and loaders
   shared/                    constants, styles, formatting

@@ -1,13 +1,13 @@
 """
-ToolAgent — Gemini Function Calling을 지원하는 확장 Agent.
+ToolAgent — 도구 호출(function calling)을 지원하는 Agent. Gemini/OpenAI/Claude/Ollama 공통.
 
-2단계 흐름:
-  1단계: AI가 tool call 제안 → 실행하지 않고 pending actions로 반환
-  2단계: 사용자 승인 후 → tool 실행 → 결과를 Gemini에 전달 → 최종 응답
+2단계 흐름 (모델 종류와 무관):
+  1단계: AI가 tool call 제안 → 읽기 전용은 바로 실행, 쓰기는 pending actions로 반환
+  2단계: 사용자 승인 후 → tool 실행 → 결과를 모델에 전달 → 최종 응답
 """
 
-import google.generativeai as genai
 from src.agents.agent_manager import Agent
+from src.agents.llm import assistant_message, tool_message
 
 
 # ─── Tool 액션 설명 생성 ──────────────────────────────────────────────────────
@@ -74,239 +74,121 @@ SCREENER_SYSTEM_RULES = (
 )
 
 
-def _to_py(v):
-    """Convert proto map/repeated values from a Gemini function call to plain Python."""
-    if hasattr(v, "items"):
-        return {k: _to_py(x) for k, x in v.items()}
-    if isinstance(v, (list, tuple)) or type(v).__name__.startswith("Repeated"):
-        return [_to_py(x) for x in v]
-    return v
-
-
 class ToolAgent(Agent):
-    """Function Calling을 지원하는 AI Agent (확인 UI 포함)."""
+    """Agent that proposes tool calls; state-changing calls wait for the user's approval."""
 
     MAX_TOOL_ROUNDS = 6
 
     def __init__(self, name, role, tools=None, tool_executor=None, *,
                  system_rules=None, read_only_tools=None, describe_fn=None, validator=None, **kwargs):
         super().__init__(name, role, **kwargs)
-        self.tools = tools or []
+        self.tools = tools or []                       # list[ToolSpec]
         self.tool_executor = tool_executor
         self.system_rules = system_rules or SCREENER_SYSTEM_RULES
         self.read_only_tools = set(read_only_tools) if read_only_tools is not None else READ_ONLY_TOOLS
         self.describe_fn = describe_fn or describe_action
         self.validator = validator   # (tool_name, args) -> list of error strings
 
-        # tools가 있으면 model을 tools 포함하여 재생성
-        if self.tools and self.api_key:
-            model_name = kwargs.get("model_name") or "gemini-1.5-flash"
-            if not model_name.startswith("models/"):
-                model_name = f"models/{model_name}"
-            try:
-                self.model = genai.GenerativeModel(
-                    model_name,
-                    tools=self.tools,
-                )
-            except Exception as e:
-                print(f"ToolAgent model init error: {e}")
-
-    @staticmethod
-    def _function_response(name, result):
-        return genai.protos.Part(
-            function_response=genai.protos.FunctionResponse(name=name, response={"result": result})
-        )
+    def system_prompt(self) -> str:
+        return f"당신은 투자 전략 분석가 {self.name}입니다. 역할: {self.role}\n\n{self.system_rules}"
 
     def propose_actions(self, context, query, history=None):
         """
-        1단계: AI에게 질문 → tool call이 있으면 실행하지 않고 제안만 반환.
-
-        읽기 전용 tool은 즉시 실행하고, 쓰기 tool은 pending으로 반환한다.
-        validator가 있으면 쓰기 tool의 인자를 먼저 검사하고, 오류가 있으면
-        사용자에게 보이기 전에 오류를 모델에 돌려보내 다시 제안하게 한다.
-
-        Returns
-        -------
-        dict
-            {"response": str, "pending_actions": list, "auto_results": list, "contents": list}
+        1단계. Returns {"response", "pending_actions", "auto_results", "contents"}.
+        `contents` is opaque conversation state passed back to execute_pending().
+        Write calls are validated first; invalid ones go back to the model as errors
+        and are never shown to the user.
         """
-        if not self.model:
-            return {
-                "response": f"[{self.name}] AI 모드가 비활성화되어 있습니다. (.env의 GOOGLE_API_KEY 확인)",
-                "pending_actions": [],
-                "auto_results": [],
-                "contents": [],
-            }
+        if not self.provider:
+            return {"response": f"[{self.name}] AI가 꺼져 있습니다. 설정 페이지에서 모델과 API 키를 확인하세요.",
+                    "pending_actions": [], "auto_results": [], "contents": None}
 
-        contents = self._build_contents(context, query, history or [])
+        messages = [{"role": "user", "content": self._build_prompt(context, query, history or [])}]
         auto_results = []
-
-        for _round in range(self.MAX_TOOL_ROUNDS):
+        for round_ in range(self.MAX_TOOL_ROUNDS):
             try:
-                response = self.model.generate_content(contents)
-                candidate = response.candidates[0]
-                parts = list(candidate.content.parts)
+                reply = self.provider.complete(self.system_prompt(), messages, self.tools)
             except Exception as e:
                 return {"response": f"AI 응답 생성 중 오류: {e}", "pending_actions": [],
-                        "auto_results": auto_results, "contents": contents}
+                        "auto_results": auto_results, "contents": None}
+            if not reply.tool_calls:
+                return {"response": reply.text or "응답을 생성할 수 없습니다.", "pending_actions": [],
+                        "auto_results": auto_results, "contents": None}
 
-            text = "".join(p.text for p in parts if getattr(p, "text", "")).strip()
-            calls = [(p.function_call.name, _to_py(p.function_call.args) if p.function_call.args else {})
-                     for p in parts if p.function_call and p.function_call.name]
+            writes = [c for c in reply.tool_calls if c.name not in self.read_only_tools]
+            errors = {c.id: (self.validator(c.name, c.args) if self.validator else []) for c in writes}
+            last_round = round_ == self.MAX_TOOL_ROUNDS - 1
+            messages.append(assistant_message(reply))
 
-            if not calls:
-                return {"response": text or "응답을 생성할 수 없습니다.", "pending_actions": [],
-                        "auto_results": auto_results, "contents": contents}
-
-            writes = [(n, a) for n, a in calls if n not in self.read_only_tools]
-            errors = {i: (self.validator(n, a) if self.validator else []) for i, (n, a) in enumerate(writes)}
-            last_round = _round == self.MAX_TOOL_ROUNDS - 1
+            # read-only calls in this turn run now
+            reads_done = []
+            for c in reply.tool_calls:
+                if c.name in self.read_only_tools:
+                    r = self._execute_tool(c.name, c.args)
+                    auto_results.append(r)
+                    reads_done.append(tool_message(c, r["result"]))
 
             if writes and (not any(errors.values()) or last_round):
-                valid = [(n, a) for i, (n, a) in enumerate(writes) if not errors[i]]
+                valid = [c for c in writes if not errors[c.id]]
                 if not valid:
                     msg = "제안한 내용이 검증을 통과하지 못했습니다:\n" + "\n".join(
                         f"- {e}" for errs in errors.values() for e in errs)
-                    return {"response": (text + "\n\n" if text else "") + msg, "pending_actions": [],
-                            "auto_results": auto_results, "contents": contents}
+                    return {"response": (reply.text + "\n\n" if reply.text else "") + msg, "pending_actions": [],
+                            "auto_results": auto_results, "contents": None}
+                invalid = [c for c in writes if errors[c.id]]
+                state = {"messages": messages,
+                         "prefilled": reads_done + [tool_message(c, {"success": False, "errors": errors[c.id]})
+                                                    for c in invalid]}
                 return {
-                    "response": text,
-                    "pending_actions": [{"tool": n, "args": a, "description": self.describe_fn(n, a)}
-                                        for n, a in valid],
+                    "response": reply.text,
+                    "pending_actions": [{"tool": c.name, "args": c.args, "call_id": c.id,
+                                         "description": self.describe_fn(c.name, c.args)} for c in valid],
                     "auto_results": auto_results,
-                    "contents": contents,
+                    "contents": state,
                 }
 
-            # Answer every call in this turn: run read-only tools, return validation errors
-            contents.append(candidate.content)
-            responses, w = [], 0
-            for n, a in calls:
-                if n in self.read_only_tools:
-                    result = self._execute_tool(n, a)
-                    auto_results.append(result)
-                    responses.append(self._function_response(n, result["result"]))
-                else:
-                    errs = errors[w]
-                    w += 1
-                    responses.append(self._function_response(n, {
-                        "success": False,
-                        "errors": errs or ["다른 제안에 오류가 있어 실행하지 않았습니다"],
-                        "message": "검증 실패. 오류를 고쳐 다시 제안하세요.",
-                    }))
-            contents.append(genai.protos.Content(role="user", parts=responses))
+            # no approvable write yet: answer every call and let the model continue
+            messages.extend(reads_done)
+            for c in writes:
+                messages.append(tool_message(c, {"success": False, "errors": errors[c.id],
+                                                 "message": "검증 실패. 오류를 고쳐 다시 제안하세요."}))
 
         return {"response": "도구 호출 횟수가 초과되었습니다.", "pending_actions": [],
-                "auto_results": auto_results, "contents": contents}
+                "auto_results": auto_results, "contents": None}
 
     def execute_pending(self, pending_actions, contents):
-        """
-        2단계: 승인된 pending actions를 실행하고,
-        결과를 Gemini에 전달하여 최종 응답을 생성.
-
-        Returns
-        -------
-        tuple[str, list[dict]]
-            (최종 AI 응답, 실행 결과 리스트)
-        """
+        """2단계: run the approved calls, send the results to the model, return its final answer."""
+        from src.agents.llm import ToolCall
         executed = []
-
-        for action in pending_actions:
-            tool_name = action["tool"]
-            tool_args = action["args"]
-            result = self._execute_tool(tool_name, tool_args)
-            executed.append(result)
-
-            # Gemini 대화에 function call + response 추가
-            contents.append(
-                genai.protos.Content(
-                    role="model",
-                    parts=[
-                        genai.protos.Part(
-                            function_call=genai.protos.FunctionCall(
-                                name=tool_name,
-                                args=tool_args,
-                            )
-                        )
-                    ],
-                )
-            )
-            contents.append(
-                genai.protos.Content(
-                    role="user",
-                    parts=[
-                        genai.protos.Part(
-                            function_response=genai.protos.FunctionResponse(
-                                name=tool_name,
-                                response={"result": result["result"]},
-                            )
-                        )
-                    ],
-                )
-            )
-
-        # Gemini에 결과 전달 → 최종 응답 요청
+        state = contents or {"messages": [], "prefilled": []}
+        messages = list(state["messages"]) + list(state.get("prefilled", []))
+        for a in pending_actions:
+            r = self._execute_tool(a["tool"], a["args"])
+            executed.append(r)
+            messages.append(tool_message(ToolCall(name=a["tool"], args=a["args"], id=a.get("call_id", "")), r["result"]))
         try:
-            response = self.model.generate_content(contents)
-            final_text = response.text.strip()
-        except Exception as e:
-            # 요약 직접 생성
-            summaries = []
-            for ex in executed:
-                msg = ex["result"].get("message", "완료")
-                summaries.append(f"- {ex['tool']}: {msg}")
-            final_text = "액션 실행 완료:\n" + "\n".join(summaries)
-
+            final_text = self.provider.complete(self.system_prompt(), messages, self.tools).text if messages else ""
+        except Exception:
+            final_text = ""
+        if not final_text:
+            final_text = "액션 실행 완료:\n" + "\n".join(
+                f"- {ex['tool']}: {ex['result'].get('message', '완료')}" for ex in executed)
         return final_text, executed
 
-    def _build_contents(self, context, query, history):
-        """대화 히스토리 + 현재 질문을 Gemini Content 리스트로 변환."""
-        system_text = (
-            f"당신은 투자 전략 전문가 {self.name}입니다. 역할: {self.role}\n\n"
-            f"[현재 데이터 문맥]\n{context}\n\n"
-            f"{self.system_rules}"
-        )
-
-        recent_history = history[-5:] if len(history) > 5 else history
-
-        history_text = ""
-        if recent_history:
-            history_text = "\n[이전 대화 내역]\n"
-            for msg in recent_history:
-                if msg["role"] == "tool":
-                    continue  # tool 결과는 건너뜀
-                role_label = "사용자" if msg["role"] == "user" else "AI"
-                content = msg["content"][:500] if len(msg["content"]) > 500 else msg["content"]
-                history_text += f"{role_label}: {content}\n"
-
-        full_prompt = f"{system_text}\n{history_text}\n[사용자 질문]\n{query}"
-        return [
-            genai.protos.Content(
-                role="user",
-                parts=[genai.protos.Part(text=full_prompt)],
-            )
-        ]
+    def _build_prompt(self, context, query, history):
+        recent = [m for m in history[-5:] if m.get("role") in ("user", "assistant")]
+        history_text = "\n".join(f"{'사용자' if m['role'] == 'user' else 'AI'}: {m['content'][:500]}" for m in recent)
+        return f"[현재 데이터 문맥]\n{context}\n\n[이전 대화 내역]\n{history_text}\n\n[사용자 질문]\n{query}"
 
     def _execute_tool(self, tool_name, tool_args):
         """Tool executor를 호출하고 결과를 반환."""
         if not self.tool_executor:
-            return {
-                "tool": tool_name,
-                "args": tool_args,
-                "result": {"success": False, "message": "Tool executor 미설정"},
-                "state_changed": False,
-            }
+            return {"tool": tool_name, "args": tool_args,
+                    "result": {"success": False, "message": "Tool executor 미설정"}, "state_changed": False}
         try:
             result = self.tool_executor(tool_name, tool_args)
-            return {
-                "tool": tool_name,
-                "args": tool_args,
-                "result": result,
-                "state_changed": result.get("state_changed", False),
-            }
+            return {"tool": tool_name, "args": tool_args, "result": result,
+                    "state_changed": result.get("state_changed", False)}
         except Exception as e:
-            return {
-                "tool": tool_name,
-                "args": tool_args,
-                "result": {"success": False, "message": f"Tool 실행 오류: {e}"},
-                "state_changed": False,
-            }
+            return {"tool": tool_name, "args": tool_args,
+                    "result": {"success": False, "message": f"Tool 실행 오류: {e}"}, "state_changed": False}

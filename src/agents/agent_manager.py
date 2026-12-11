@@ -1,79 +1,37 @@
-import google.generativeai as genai
-import os
-from dotenv import load_dotenv
-load_dotenv()
+"""Plain chat agent (no tools) on the configured LLM provider."""
+
+from src.agents.llm import make_provider
+
 
 class Agent:
-    def __init__(self, name, role, api_key=None, model_name=None):
+    def __init__(self, name, role, provider=None, config=None, model_name=None, **_ignored):
         self.name = name
         self.role = role
-        self.api_key = api_key or os.getenv("GOOGLE_API_KEY")
-        
-        # Default to a safe model if not provided
-        if not model_name:
-            model_name = "gemini-1.5-flash"
-        
-        # Ensure 'models/' prefix is present (required by the API for some identifiers)
-        if not model_name.startswith("models/"):
-            model_full_name = f"models/{model_name}"
-        else:
-            model_full_name = model_name
+        cfg = dict(config or {})
+        if model_name and "model_name" not in cfg:
+            cfg["model_name"] = model_name
+        try:
+            self.provider = provider if provider is not None else make_provider(cfg)
+        except Exception as e:      # missing SDK or bad config: run without AI
+            print(f"LLM provider unavailable: {e}")
+            self.provider = None
 
-        if self.api_key:
-            genai.configure(api_key=self.api_key)
-            try:
-                self.model = genai.GenerativeModel(model_full_name)
-                # Test the model with a minimal check if possible, 
-                # but we'll defer actual error catching to the analyze/chat calls.
-            except Exception as e:
-                print(f"Error initializing AI model {model_full_name}: {e}")
-                self.model = None
-        else:
-            self.model = None
+    @property
+    def model(self):                # kept for callers that check `agent.model`
+        return self.provider
 
-    def analyze(self, data_context):
-        if not self.model:
-            return f"[{self.name}] Mock analysis for {data_context.get('Symbol', 'Unknown')}."
-            
-        prompt = f"""
-        당신은 {self.role} 전문가인 {self.name} 에이전트입니다.
-        다음 데이터를 분석하여 해당 종목 또는 상황에 대한 의견과 근거를 제시하세요.
-        데이터: {data_context}
-        """
-        response = self.model.generate_content(prompt)
-        return response.text.strip()
+    def system_prompt(self) -> str:
+        return (f"당신은 투자 전략 분석가 {self.name}입니다. 역할: {self.role}\n"
+                "주어진 데이터에 근거해 답하고, 데이터에 없는 내용은 추론임을 밝히세요. "
+                "투자를 권유하지 마세요. 한국어로 답하세요.")
 
     def chat(self, context, query, history=None):
-        """
-        문맥(context)과 사용자 질문(query)을 바탕으로 대화 형식의 응답 생성
-        """
-        if not self.model:
-            return f"[{self.name}] AI 모드가 비활성화되어 있습니다. (API 키 확인 필요)"
-            
-        if history is None:
-            history = []
-            
-        history_str = "\n".join([f"{msg['role']}: {msg['content']}" for msg in history[-5:]]) # 최근 5개 대화 유지
-        
-        prompt = f"""
-        당신은 투자 전략 전문가 {self.name}입니다. 역할: {self.role}
-        
-        [현재 데이터 문맥]
-        {context}
-        
-        [이전 대화 내역]
-        {history_str}
-        
-        [사용자 질문]
-        {query}
-        
-        사용자의 질문에 대해 현재 문맥과 이전 대화를 바탕으로 전문적이고 친절하게 답변해 주세요. 
-        만약 데이터에 없는 내용이라면 아는 범위 내에서 논리적으로 추론하되, 데이터 기반임을 명시해 주세요.
-        한국어로 답변해 주세요.
-        """
-        
+        if not self.provider:
+            return f"[{self.name}] AI가 꺼져 있습니다. 설정 페이지에서 모델과 API 키를 확인하세요."
+        recent = [m for m in (history or [])[-5:] if m.get("role") in ("user", "assistant")]
+        history_str = "\n".join(f"{'사용자' if m['role'] == 'user' else 'AI'}: {m['content'][:500]}" for m in recent)
+        prompt = f"[현재 데이터]\n{context}\n\n[이전 대화]\n{history_str}\n\n[질문]\n{query}"
         try:
-            response = self.model.generate_content(prompt)
-            return response.text.strip()
+            return self.provider.complete(self.system_prompt(), [{"role": "user", "content": prompt}]).text
         except Exception as e:
-            return f"AI 응답 생성 중 오류가 발생했습니다: {str(e)}"
+            return f"AI 응답 생성 중 오류가 발생했습니다: {e}"

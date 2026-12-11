@@ -254,32 +254,31 @@ STRATEGY_SYSTEM_RULES = """[전략 생성 규칙]
 
 
 def build_strategy_tool_declarations():
-    import google.generativeai as genai
-    S, T = genai.protos.Schema, genai.protos.Type
-    return [genai.protos.Tool(function_declarations=[
-        genai.protos.FunctionDeclaration(
+    """Strategy tools as provider-neutral ToolSpecs (JSON Schema parameters)."""
+    from src.agents.llm import ToolSpec
+    return [
+        ToolSpec(
             name="get_strategy_columns",
             description="전략 조건에 쓸 수 있는 컬럼 이름을 조회합니다. keyword를 주면 그 문자열이 들어간 컬럼만 돌려줍니다.",
-            parameters=S(type=T.OBJECT, properties={
-                "keyword": S(type=T.STRING, description="예: rsi, ma, bollinger, inv_qty, Close"),
-            }),
+            parameters={"type": "object", "properties": {
+                "keyword": {"type": "string", "description": "예: rsi, ma, bollinger, inv_qty, Close"}}},
         ),
-        genai.protos.FunctionDeclaration(
+        ToolSpec(
             name="get_current_strategy",
             description="전략 수립 화면에 지금 올라가 있는 전략 정의(JSON)를 조회합니다.",
-            parameters=S(type=T.OBJECT, properties={}),
+            parameters={"type": "object", "properties": {}},
         ),
-        genai.protos.FunctionDeclaration(
+        ToolSpec(
             name="propose_strategy",
             description=("전략 정의를 제안합니다. 사용자가 승인하면 전략 수립 화면의 전략을 이 정의로 바꿉니다. "
                          "strategy_json은 시스템 규칙의 형식을 따르는 JSON 문자열입니다."),
-            parameters=S(type=T.OBJECT, properties={
-                "strategy_json": S(type=T.STRING, description="전략 정의 JSON 문자열"),
-                "summary": S(type=T.STRING, description="이 전략의 의도와 한계를 2~3문장으로"),
-                "run_backtest": S(type=T.BOOLEAN, description="적용 후 바로 백테스트를 실행할지"),
-            }, required=["strategy_json", "summary"]),
+            parameters={"type": "object", "properties": {
+                "strategy_json": {"type": "string", "description": "전략 정의 JSON 문자열"},
+                "summary": {"type": "string", "description": "이 전략의 의도와 한계를 2~3문장으로"},
+                "run_backtest": {"type": "boolean", "description": "적용 후 바로 백테스트를 실행할지"},
+            }, "required": ["strategy_json", "summary"]},
         ),
-    ])]
+    ]
 
 
 # ─── Execution ───────────────────────────────────────────────────────────────
