@@ -318,7 +318,7 @@ def describe_strategy_action(tool_name: str, args: Dict[str, Any], available_col
     if args.get("run_backtest"):
         text += "\n\n적용 후 바로 백테스트를 실행합니다."
     if warnings:
-        text += "\n\n⚠️ " + " / ".join(warnings)
+        text += "\n\n" + " / ".join(warnings)
     return text
 
 

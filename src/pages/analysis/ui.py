@@ -28,7 +28,7 @@ def _calculate_dynamic_indicators(df, config):
 
 
 def render_analysis_sidebar():
-    st.sidebar.markdown("### :material/search: 종목 선택")
+    st.sidebar.markdown("### 종목 선택")
     symbols = [f"{s['Name']} ({s['Code']})" for s in MAJOR_KOSPI_STOCKS]
     if 'current_stock_label' not in st.session_state:
         st.session_state.current_stock_label = symbols[0]
@@ -45,7 +45,7 @@ def render_analysis_sidebar():
     elif 'current_ticker' not in st.session_state:
         st.session_state.current_ticker = st.session_state.current_stock_label.split('(')[1].replace(')', '')
 
-    st.sidebar.markdown("### :material/settings: 지표 설정")
+    st.sidebar.markdown("### 지표 설정")
 
     config = st.session_state.indicator_config
     overlay_inds = [ind for ind in config if INDICATOR_METADATA.get(ind['type'], {}).get('type', 'subplot') == 'overlay']
@@ -237,7 +237,7 @@ def render_analysis_page():
             ContentBlock(
                 kind="plotly",
                 data=fig_ohlcv.to_dict(),
-                title=f"📊 {selected_name} 차트 ({start_date} ~ {end_date})",
+                title=f"{selected_name} 차트 ({start_date} ~ {end_date})",
                 comment=f"기간 수익률: {period_return:+.2f}% | 현재가: {last_close:,.0f}원",
                 collapsible=True,
                 expanded=True,

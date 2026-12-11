@@ -41,7 +41,7 @@ def _save_watchlists(watchlists: dict):
 
 # ─── 스냅샷 갱신 다이얼로그 ───────────────────────────────────────────────────
 
-@st.dialog("📊 스냅샷 갱신", width="large")
+@st.dialog("스냅샷 갱신", width="large")
 def _snapshot_refresh_dialog():
     """스냅샷 갱신 팝업: 종목 범위 선택 → 기간 입력 → 실행."""
 
@@ -82,12 +82,11 @@ def _snapshot_refresh_dialog():
         st.metric("지표 Warm-up", f"{warmup}일", help="MA(60) 등 지표 계산에 필요한 추가 기간")
 
     st.info(
-        "💡 이미 로컬에 캐시된 OHLCV 데이터는 다시 다운로드하지 않습니다.",
-        icon=":material/info:",
+        "이미 로컬에 캐시된 OHLCV 데이터는 다시 다운로드하지 않습니다.",
     )
 
     if st.button(
-        "🚀 갱신 시작", type="primary", use_container_width=True, key="dlg_run_btn"
+        "갱신 시작", type="primary", use_container_width=True, key="dlg_run_btn"
     ):
         _run_snapshot_update(mode, analysis_days, selected_watchlist)
 
@@ -141,7 +140,7 @@ def _run_snapshot_update(mode: str, analysis_days: int, watchlist_name: str | No
 
 # ─── 관심 목록 관리 다이얼로그 ─────────────────────────────────────────────────
 
-@st.dialog("⭐ 관심 목록 관리", width="large")
+@st.dialog("관심 목록 관리", width="large")
 def _watchlist_manage_dialog():
     """관심 목록 생성/편집/삭제 다이얼로그."""
     watchlists = _load_watchlists()
@@ -210,7 +209,7 @@ def _watchlist_manage_dialog():
             st.caption(f"선택된 종목: {len(selected_stocks)}개")
 
         if st.button(
-            "✅ 목록 저장", type="primary", use_container_width=True,
+            "목록 저장", type="primary", use_container_width=True,
             disabled=not (new_name and selected_stocks),
             key="wl_save_btn",
         ):
@@ -231,7 +230,7 @@ def _watchlist_manage_dialog():
                         st.dataframe(display, use_container_width=True, hide_index=True, height=200)
 
                     if st.button(
-                        f"🗑 '{wl_name}' 삭제",
+                        f"'{wl_name}' 삭제",
                         key=f"wl_del_{wl_name}",
                         type="secondary",
                     ):
@@ -249,7 +248,6 @@ def _render_screener_sidebar(df: pd.DataFrame | None):
         # ── 스냅샷 갱신 버튼 ──
         if st.button(
             "스냅샷 갱신",
-            icon=":material/refresh:",
             type="primary",
             use_container_width=True,
             key="screener_refresh_btn",
@@ -261,10 +259,10 @@ def _render_screener_sidebar(df: pd.DataFrame | None):
             if "Snapshot_Date" in df.columns:
                 snap_date = pd.to_datetime(df["Snapshot_Date"]).max()
                 snap_date = snap_date.strftime("%Y-%m-%d %H:%M") if pd.notna(snap_date) else ""
-            st.caption(f"📸 {len(df)}종목 | {snap_date}")
+            st.caption(f"{len(df)}종목 | {snap_date}")
 
         # ── 관심 목록 선택/관리 ──
-        st.markdown("### :material/star: 관심 목록")
+        st.markdown("### 관심 목록")
         watchlists = _load_watchlists()
         wl_names = list(watchlists.keys())
 
@@ -285,7 +283,6 @@ def _render_screener_sidebar(df: pd.DataFrame | None):
 
         if st.button(
             "관심 목록 관리",
-            icon=":material/edit:",
             use_container_width=True,
             key="screener_watchlist_manage_btn",
         ):
@@ -300,7 +297,7 @@ def _render_screener_sidebar(df: pd.DataFrame | None):
 
 def _render_filter_management(df: pd.DataFrame):
     """사이드바 필터 관리 UI."""
-    st.markdown("### :material/filter_alt: 필터 관리")
+    st.markdown("### 필터 관리")
 
     if st.session_state.screener_filters:
         for i, f in enumerate(st.session_state.screener_filters):
@@ -327,7 +324,7 @@ def _render_filter_management(df: pd.DataFrame):
                     f["active"] = active_val
                     _save_screener_filters()
 
-                if col_del.button(" ", icon=":material/delete:", key=f"{f_key}_del_sb", help="필터 삭제"):
+                if col_del.button("삭제", key=f"{f_key}_del_sb", help="필터 삭제"):
                     for k in [min_key, max_key, f"{f_key}_editing"]:
                         st.session_state.pop(k, None)
                     st.session_state.screener_filters.pop(i)
@@ -402,13 +399,13 @@ def _render_filter_management(df: pd.DataFrame):
                 _save_screener_filters()
 
     st.divider()
-    st.markdown("#### :material/add: 새 필터 추가")
+    st.markdown("#### 새 필터 추가")
     available_metrics = [
         c for c in df.columns
         if c not in ("Name", "Code", "Snapshot_Date", "Date", "Change")
     ]
     new_metric = st.selectbox("지표 선택", available_metrics, key="sb_new_metric")
-    if st.button("필터 추가", icon=":material/add:", use_container_width=True):
+    if st.button("필터 추가", use_container_width=True):
         col_min = float(df[new_metric].quantile(0.1)) if new_metric in df.columns else 0.0
         col_max = float(df[new_metric].quantile(0.9)) if new_metric in df.columns else 100.0
         new_f = {"id": new_metric, "label": new_metric, "min": col_min, "max": col_max, "active": True}
@@ -598,14 +595,14 @@ def render_screener_page():
             ContentBlock(
                 kind="dataframe",
                 data=satisfied_records,
-                title=f"✅ 만족 ({len(satisfied_df)}개)",
+                title=f"만족 ({len(satisfied_df)}개)",
                 comment=f"{len(active_filters)}개 필터 조건을 충족하는 종목입니다. 행을 선택하여 관심 목록에 추가할 수 있습니다.",
                 selectable=True,
             ),
             ContentBlock(
                 kind="dataframe",
                 data=unsatisfied_records,
-                title=f"❌ 미달 ({len(unsatisfied_df)}개)",
+                title=f"미달 ({len(unsatisfied_df)}개)",
                 comment="필터 조건을 만족하지 않는 종목입니다.",
                 selectable=True,
             ),

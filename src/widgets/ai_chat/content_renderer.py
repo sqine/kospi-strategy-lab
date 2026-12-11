@@ -52,14 +52,14 @@ def _render_carousel(blocks: list[ContentBlock], key_prefix: str):
     # 네비게이션
     col_prev, col_title, col_next = st.columns([1, 4, 1])
     with col_prev:
-        if st.button("◀", disabled=(current == 0), key=f"{key_prefix}_prev"):
+        if st.button("이전", disabled=(current == 0), key=f"{key_prefix}_prev"):
             st.session_state[step_key] = current - 1
             st.rerun()
     with col_title:
         title = block.title or f"항목 {current + 1}"
         st.markdown(f"**{title}** ({current + 1}/{n})")
     with col_next:
-        if st.button("▶", disabled=(current >= n - 1), key=f"{key_prefix}_next"):
+        if st.button("다음", disabled=(current >= n - 1), key=f"{key_prefix}_next"):
             st.session_state[step_key] = current + 1
             st.rerun()
 
@@ -69,15 +69,15 @@ def _render_carousel(blocks: list[ContentBlock], key_prefix: str):
 def _render_block(block: ContentBlock, block_key: str = ""):
     """단일 ContentBlock 렌더링."""
     if block.collapsible:
-        title = block.title or ("📊 차트" if block.kind == "plotly" else "📋 데이터")
+        title = block.title or ("차트" if block.kind == "plotly" else "데이터")
         with st.expander(title, expanded=block.expanded):
             if block.comment:
-                st.caption(f"💬 {block.comment}")
+                st.caption(f"{block.comment}")
             _render_block_content(block, block_key)
         return
 
     if block.comment:
-        st.caption(f"💬 {block.comment}")
+        st.caption(f"{block.comment}")
     _render_block_content(block, block_key)
 
 
@@ -138,7 +138,7 @@ def _render_selectable_dataframe(df: pd.DataFrame, block_key: str):
         has_name = "Name" in selected_df.columns
 
         if has_code and has_name:
-            st.caption(f"✅ {len(selected_rows)}개 종목 선택됨")
+            st.caption(f"{len(selected_rows)}개 종목 선택됨")
 
             # 관심 목록 선택 + 추가 버튼
             from src.pages.screener.ui import _load_watchlists, _save_watchlists
@@ -172,7 +172,7 @@ def _render_selectable_dataframe(df: pd.DataFrame, block_key: str):
             with col_btn:
                 final_wl = new_wl_name.strip() if new_wl_name.strip() else target_wl
                 if st.button(
-                    "⭐ 추가",
+                    "추가",
                     key=f"{block_key}_wl_add_btn",
                     type="primary",
                     use_container_width=True,

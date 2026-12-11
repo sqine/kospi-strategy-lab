@@ -104,7 +104,7 @@ def _estimate_sync_time(n_items: int, per_item_sec: float = 5.0,
     else:
         mins = est / 60
         time_str = f"약 {mins:.0f}분"
-    msg = f"⏱️ 예상 소요 시간: **{time_str}** ({n_items}개 × {per_item_sec:.0f}초)"
+    msg = f"예상 소요 시간: **{time_str}** ({n_items}개 × {per_item_sec:.0f}초)"
     if extra_msg:
         msg += f"\n\n{extra_msg}"
     return msg
@@ -141,7 +141,7 @@ def _render_sync_section(
         def should_select(s):
             st_val = s.get("상태", s.get("정렬 상태", ""))
             # 투자자 수급: OHLCV 자체가 없으면 동기화 불가
-            if st_val == "⬜ OHLCV 없음":
+            if st_val == "OHLCV 없음":
                 return False
             selected = False
             if chk_upd and s["_needs_update"] and not s["_is_missing"]:
@@ -181,7 +181,7 @@ def _render_sync_section(
         selected_items = [s for s in sorted_stats if s[code_col] in selected_codes]
 
         sync_btn = c_btn.button(
-            f":material/sync: 동기화 ({len(selected_items)}개)",
+            f"동기화 ({len(selected_items)}개)",
             type="primary",
             use_container_width=True,
             disabled=len(selected_items) == 0,
@@ -202,7 +202,7 @@ def _render_sync_section(
                 st.warning(r["msg"])
     else:
         c_btn.button(
-            ":material/sync: 동기화 (0개)",
+            "동기화 (0개)",
             type="primary",
             use_container_width=True,
             disabled=True,
@@ -230,11 +230,11 @@ def _load_ohlcv_stats() -> list[dict]:
                 last_date = df.index.max()
                 days_old = (datetime.now() - last_date).days
                 if days_old <= 3:
-                    status = "✅ 최신"
+                    status = "최신"
                 elif days_old <= 14:
-                    status = f"🟡 {days_old}일 전"
+                    status = f"{days_old}일 전"
                 else:
-                    status = f"🔴 {days_old}일 전"
+                    status = f"{days_old}일 전"
                 stats.append({
                     "종목명": name, "코드": code,
                     "행 수": len(df),
@@ -249,14 +249,14 @@ def _load_ohlcv_stats() -> list[dict]:
                 stats.append({
                     "종목명": name, "코드": code,
                     "행 수": 0, "시작일": "오류", "종료일": "오류",
-                    "상태": "❌ 오류",
+                    "상태": "오류",
                     "_days_old": 9999, "_needs_update": True, "_is_missing": True,
                 })
         else:
             stats.append({
                 "종목명": name, "코드": code,
                 "행 수": 0, "시작일": "미수집", "종료일": "미수집",
-                "상태": "⬜ 없음",
+                "상태": "없음",
                 "_days_old": 9999, "_needs_update": True, "_is_missing": True,
             })
     return stats
@@ -304,11 +304,11 @@ def _run_ohlcv_sync(stock_list: list[dict]):
     progress_bar.empty()
     status_text.empty()
 
-    msg = f"OHLCV 동기화 완료 — ✅ 성공: {success}"
+    msg = f"OHLCV 동기화 완료 — 성공: {success}"
     if fail:
-        msg += f" | ❌ 실패: {fail}\n\n실패: {', '.join(fail_names)}"
+        msg += f" | 실패: {fail}\n\n실패: {', '.join(fail_names)}"
     if stale_names:
-        msg += f"\n\n⚠️ 동기화했으나 최신 데이터 없음: {', '.join(stale_names)}"
+        msg += f"\n\n동기화했으나 최신 데이터 없음: {', '.join(stale_names)}"
     level = "success" if fail == 0 and not stale_names else "warning"
     st.session_state["_sync_result_ohlcv"] = {"level": level, "msg": msg}
 
@@ -353,12 +353,12 @@ def _load_investor_stats() -> list[dict]:
                 pass
 
         if ohlcv_start is None:
-            status = "⬜ OHLCV 없음"
+            status = "OHLCV 없음"
             gap_desc = "-"
             sync_start = None
             needs = False
         elif inv_rows == 0:
-            status = "🔴 미수집"
+            status = "미수집"
             gap_desc = f"{ohlcv_start.strftime('%Y-%m-%d')} ~ {ohlcv_end.strftime('%Y-%m-%d')} 전체"
             sync_start = ohlcv_start.strftime("%Y%m%d")
             needs = True
@@ -366,7 +366,7 @@ def _load_investor_stats() -> list[dict]:
             front_gap = max(0, (inv_start - ohlcv_start).days)
             back_gap = max(0, (ohlcv_end - inv_end).days)
             if front_gap <= 3 and back_gap <= 3:
-                status = "✅ 일치"
+                status = "일치"
                 gap_desc = "-"
                 sync_start = None
                 needs = False
@@ -377,11 +377,11 @@ def _load_investor_stats() -> list[dict]:
                 if back_gap > 3:
                     parts.append(f"뒤: {inv_end.strftime('%m-%d')}~{ohlcv_end.strftime('%m-%d')} ({back_gap}일)")
                 if front_gap > back_gap:
-                    status = "🟡 앞쪽 부족"
+                    status = "앞쪽 부족"
                 elif back_gap > front_gap:
-                    status = "🟡 뒤쪽 부족"
+                    status = "뒤쪽 부족"
                 else:
-                    status = "🟡 양쪽 부족"
+                    status = "양쪽 부족"
                 gap_desc = " / ".join(parts)
                 sync_start = ohlcv_start.strftime("%Y%m%d")
                 needs = True
@@ -448,16 +448,16 @@ def _run_investor_sync_smart(sync_targets: list[dict]):
     progress_bar.empty()
     status_text.empty()
 
-    parts = [f"✅ 성공: {success}"]
+    parts = [f"성공: {success}"]
     if skip:
-        parts.append(f"⏭️ 스킵: {skip}")
+        parts.append(f"스킵: {skip}")
     if fail:
-        parts.append(f"❌ 실패: {fail}")
+        parts.append(f"실패: {fail}")
     msg = f"수급 동기화 완료 — {' | '.join(parts)}"
     if fail:
         msg += f"\n\n실패: {', '.join(fail_names)}"
     if stale_names:
-        msg += f"\n\n⚠️ 동기화했으나 OHLCV 대비 여전히 부족: {', '.join(stale_names)}"
+        msg += f"\n\n동기화했으나 OHLCV 대비 여전히 부족: {', '.join(stale_names)}"
     level = "success" if fail == 0 and not stale_names else "warning"
     st.session_state["_sync_result_inv"] = {"level": level, "msg": msg}
 
@@ -489,11 +489,11 @@ def _load_macro_stats() -> list[dict]:
                 last_date = df.index.max()
                 days_old = (datetime.now() - last_date).days
                 if days_old <= 7:
-                    status = "✅ 최신"
+                    status = "최신"
                 elif days_old <= 30:
-                    status = f"🟡 {days_old}일 전"
+                    status = f"{days_old}일 전"
                 else:
-                    status = f"🔴 {days_old}일 전"
+                    status = f"{days_old}일 전"
                 stats.append({
                     "지표명": ind_name, "ID": ind_id, "소스": source,
                     "행 수": len(df),
@@ -509,7 +509,7 @@ def _load_macro_stats() -> list[dict]:
                 stats.append({
                     "지표명": ind_name, "ID": ind_id, "소스": source,
                     "행 수": 0, "시작일": "오류", "종료일": "오류",
-                    "상태": "❌ 오류",
+                    "상태": "오류",
                     "_days_old": 9999, "_needs_update": True, "_is_missing": True,
                     "_symbol": ind["symbol"],
                 })
@@ -517,7 +517,7 @@ def _load_macro_stats() -> list[dict]:
             stats.append({
                 "지표명": ind_name, "ID": ind_id, "소스": source,
                 "행 수": 0, "시작일": "미수집", "종료일": "미수집",
-                "상태": "⬜ 없음",
+                "상태": "없음",
                 "_days_old": 9999, "_needs_update": True, "_is_missing": True,
                 "_symbol": ind["symbol"],
             })
@@ -597,11 +597,11 @@ def _run_macro_sync(targets: list[dict]):
     progress_bar.empty()
     status_text.empty()
 
-    msg = f"매크로 동기화 완료 — ✅ 성공: {success}"
+    msg = f"매크로 동기화 완료 — 성공: {success}"
     if fail:
-        msg += f" | ❌ 실패: {fail}\n\n실패: {', '.join(fail_names)}"
+        msg += f" | 실패: {fail}\n\n실패: {', '.join(fail_names)}"
     if stale_names:
-        msg += f"\n\n⚠️ 동기화했으나 최신 데이터 없음: {', '.join(stale_names)}"
+        msg += f"\n\n동기화했으나 최신 데이터 없음: {', '.join(stale_names)}"
     level = "success" if fail == 0 and not stale_names else "warning"
     st.session_state["_sync_result_macro"] = {"level": level, "msg": msg}
 
@@ -611,10 +611,10 @@ def _run_macro_sync(targets: list[dict]):
 # ═══════════════════════════════════════════════════════════════════════
 
 def render_overview_page():
-    st.header(":material/analytics: 데이터 현황")
+    st.header("데이터 현황")
 
     # ── 1. OHLCV ──────────────────────────────────────────────
-    st.subheader(":material/candlestick_chart: OHLCV 데이터")
+    st.subheader("OHLCV 데이터")
 
     ohlcv_stats = _load_ohlcv_stats()
     total = len(ohlcv_stats)
@@ -652,11 +652,11 @@ def render_overview_page():
     st.divider()
 
     # ── 2. 투자자 수급 ────────────────────────────────────────
-    st.subheader(":material/groups: 투자자 수급 데이터")
+    st.subheader("투자자 수급 데이터")
 
     inv_stats = _load_investor_stats()
     inv_total = len(inv_stats)
-    inv_aligned = sum(1 for s in inv_stats if s["정렬 상태"] == "✅ 일치")
+    inv_aligned = sum(1 for s in inv_stats if s["정렬 상태"] == "일치")
     inv_need = sum(1 for s in inv_stats if s["_needs_update"] and not s["_is_missing"])
     inv_missing = sum(1 for s in inv_stats if s["_is_missing"])
 
@@ -683,13 +683,13 @@ def render_overview_page():
         code_col="코드",
         run_sync_fn=_run_investor_sync_smart,
         per_item_sec=60.0,
-        extra_time_msg="💡 수급 데이터는 KIS API를 통해 수집하며, 기간이 길수록 오래 걸립니다.",
+        extra_time_msg="수급 데이터는 KIS API를 통해 수집하며, 기간이 길수록 오래 걸립니다.",
     )
 
     st.divider()
 
     # ── 3. 매크로 ─────────────────────────────────────────────
-    st.subheader(":material/language: 매크로 데이터")
+    st.subheader("매크로 데이터")
 
     macro_stats = _load_macro_stats()
     if macro_stats:

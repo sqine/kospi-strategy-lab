@@ -20,7 +20,7 @@ from src.data_pipeline.loader import load_ohlcv
 
 
 def render_comparison_sidebar(combined_options):
-    st.sidebar.markdown("### :material/settings: 비교 분석 설정")
+    st.sidebar.markdown("### 비교 분석 설정")
 
     selected_items = st.sidebar.multiselect(
         "분석 대상 선택 (종목 및 섹터)",
@@ -30,7 +30,7 @@ def render_comparison_sidebar(combined_options):
     )
 
     st.sidebar.divider()
-    st.sidebar.markdown("#### :material/analytics: 상관관계 분석 설정")
+    st.sidebar.markdown("#### 상관관계 분석 설정")
 
     base_item = st.sidebar.selectbox("기준 종목 (A_t)", selected_items if selected_items else ["삼성전자"], key="sb_ccf_base")
     comp_options = [item for item in selected_items if item != base_item]
@@ -113,7 +113,7 @@ def render_comparison_page():
             ContentBlock(
                 kind="plotly",
                 data=fig_comp.to_dict(),
-                title="📊 상대 수익률 비교 (Base=100)",
+                title="상대 수익률 비교 (Base=100)",
                 collapsible=True,
                 expanded=True,
             ),
@@ -157,7 +157,7 @@ def render_comparison_page():
                 content_blocks.append(ContentBlock(
                     kind="plotly",
                     data=fig_ccf.to_dict(),
-                    title=f"📊 상호 상관관계 ({compare_with} → {base_item})",
+                    title=f"상호 상관관계 ({compare_with} → {base_item})",
                     comment=f"최적 Lag: {best_lag}일 | 최대 상관계수: {corrs[best_lag]:.3f}",
                     collapsible=True,
                     expanded=False,

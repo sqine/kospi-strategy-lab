@@ -14,11 +14,11 @@ def sync_date_picker(source_key, target_key, state_key, min_date, max_date):
         st.session_state[target_key] = valid_val
 
 
-@st.dialog("🗓️ 상세 기간 설정", width="medium")
+@st.dialog("상세 기간 설정", width="medium")
 def date_selection_dialog(min_date, max_date, global_state_key, picker_key, slider_key):
-    st.markdown("#### :material/event_available: 기간 프리셋 선택")
+    st.markdown("#### 기간 프리셋 선택")
     import datetime
-    today = datetime.date.today()
+    today = max_date          # presets count back from the last day of data, not the calendar date
     c1, c2, c3 = st.columns(3)
 
     def set_preset(days):
@@ -37,7 +37,7 @@ def date_selection_dialog(min_date, max_date, global_state_key, picker_key, slid
         st.rerun()
 
     st.divider()
-    st.markdown("#### :material/calendar_month: 날짜 직접 지정")
+    st.markdown("#### 날짜 직접 지정")
 
     st.date_input(
         "날짜 범위",
@@ -84,9 +84,9 @@ def render_date_range_picker(min_date, max_date, key_prefix, default_days=250):
     start_str = curr_range[0].strftime('%Y-%m-%d')
     end_str = curr_range[1].strftime('%Y-%m-%d')
 
-    st.sidebar.markdown("#### :material/calendar_today: 데이터 조회 기간")
+    st.sidebar.markdown("#### 데이터 조회 기간")
     st.sidebar.info(f"{start_str} ~ {end_str}")
-    if st.sidebar.button("기간 변경", icon=":material/calendar_today:", use_container_width=True):
+    if st.sidebar.button("기간 변경", use_container_width=True):
         date_selection_dialog(min_date, max_date, global_state_key, picker_key, slider_key)
 
     return curr_range

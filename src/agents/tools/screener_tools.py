@@ -212,7 +212,7 @@ def _execute_screener_tool(tool_name: str, args: dict, snapshot_df: pd.DataFrame
         label = INDICATOR_LABELS.get(indicator, indicator)
         return {
             "success": True,
-            "message": f"✅ {label} 필터를 {f['min']:.2f} ~ {f['max']:.2f} 로 설정했습니다.",
+            "message": f"{label} 필터를 {f['min']:.2f} ~ {f['max']:.2f} 로 설정했습니다.",
             "state_changed": True,
         }
 
@@ -232,7 +232,7 @@ def _execute_screener_tool(tool_name: str, args: dict, snapshot_df: pd.DataFrame
                 label = INDICATOR_LABELS.get(indicator, indicator)
                 return {
                     "success": True,
-                    "message": f"✅ 기존 {label} 필터를 {min_val:.2f} ~ {max_val:.2f} 로 업데이트했습니다.",
+                    "message": f"기존 {label} 필터를 {min_val:.2f} ~ {max_val:.2f} 로 업데이트했습니다.",
                     "state_changed": True,
                 }
 
@@ -261,7 +261,7 @@ def _execute_screener_tool(tool_name: str, args: dict, snapshot_df: pd.DataFrame
         _save_filters()
         return {
             "success": True,
-            "message": f"✅ {label} 필터를 추가했습니다. ({min_val:.2f} ~ {max_val:.2f})",
+            "message": f"{label} 필터를 추가했습니다. ({min_val:.2f} ~ {max_val:.2f})",
             "state_changed": True,
         }
 
@@ -282,7 +282,7 @@ def _execute_screener_tool(tool_name: str, args: dict, snapshot_df: pd.DataFrame
         label = INDICATOR_LABELS.get(indicator, indicator)
         return {
             "success": True,
-            "message": f"✅ {label} 필터를 제거했습니다.",
+            "message": f"{label} 필터를 제거했습니다.",
             "state_changed": True,
         }
 
@@ -298,7 +298,7 @@ def _execute_screener_tool(tool_name: str, args: dict, snapshot_df: pd.DataFrame
                 status = "활성화" if active else "비활성화"
                 return {
                     "success": True,
-                    "message": f"✅ {label} 필터를 {status}했습니다.",
+                    "message": f"{label} 필터를 {status}했습니다.",
                     "state_changed": True,
                 }
         return {
@@ -318,7 +318,7 @@ def _execute_screener_tool(tool_name: str, args: dict, snapshot_df: pd.DataFrame
         filter_info = []
         for f in filters:
             label = INDICATOR_LABELS.get(f["id"], f["id"])
-            status = "✅ 활성" if f.get("active") else "⬜ 비활성"
+            status = "활성" if f.get("active") else "비활성"
             filter_info.append(f"{label} ({f['id']}): {f['min']:.2f} ~ {f['max']:.2f} [{status}]")
         return {
             "success": True,
@@ -493,7 +493,7 @@ def _tool_add_to_watchlist(args: dict, snapshot_df: pd.DataFrame) -> dict:
     if added:
         return {
             "success": True,
-            "message": f"✅ '{wl_name}' 관심 목록에 {len(added)}개 종목 추가: {', '.join(added)} (총 {len(existing)}개)",
+            "message": f"'{wl_name}' 관심 목록에 {len(added)}개 종목 추가: {', '.join(added)} (총 {len(existing)}개)",
             "state_changed": True,
         }
     return {
@@ -540,7 +540,7 @@ def _tool_remove_from_watchlist(args: dict) -> dict:
         _save_watchlists(watchlists)
         return {
             "success": True,
-            "message": f"✅ '{wl_name}' 관심 목록을 삭제했습니다.",
+            "message": f"'{wl_name}' 관심 목록을 삭제했습니다.",
             "state_changed": True,
         }
 
@@ -553,7 +553,7 @@ def _tool_remove_from_watchlist(args: dict) -> dict:
     _save_watchlists(watchlists)
     return {
         "success": True,
-        "message": f"✅ '{wl_name}'에서 {removed}개 종목 제거 (남은 종목: {len(watchlists[wl_name])}개)",
+        "message": f"'{wl_name}'에서 {removed}개 종목 제거 (남은 종목: {len(watchlists[wl_name])}개)",
         "state_changed": True,
     }
 
@@ -603,7 +603,7 @@ def _tool_classify_by_sector(args: dict, snapshot_df: pd.DataFrame) -> dict:
     return {
         "success": True,
         "message": (
-            f"✅ {len(sector_groups)}개 섹터로 분류하여 관심 목록을 생성했습니다.\n\n{summary}"
+            f"{len(sector_groups)}개 섹터로 분류하여 관심 목록을 생성했습니다.\n\n{summary}"
         ),
         "state_changed": True,
     }

@@ -266,7 +266,7 @@ def render_compare_row(prefix: str, groups: Dict[str, Dict[str, List[str]]], is_
 
     if is_gate:
         with cols[5]:
-            if cols[5].button(":material/delete:", key=f"{prefix}_del"):
+            if cols[5].button("삭제", key=f"{prefix}_del"):
                 result["deleted"] = True
 
     st.markdown('</div>', unsafe_allow_html=True)
@@ -329,7 +329,7 @@ def signal_condition_editor(prefix: str, available_cols: list, scope: str = "buy
             gate_rules.append(g_res)
 
     st.write("")
-    if st.button("추가 게이트 설정 (AND)", icon=":material/add:", key=f"{prefix}_add_gate"):
+    if st.button("추가 게이트 설정 (AND)", key=f"{prefix}_add_gate"):
         st.session_state[gate_count_key] += 1
         st.rerun()
 
@@ -346,12 +346,12 @@ def signal_group_editor(prefix: str, available_cols: list, label: str, min_conds
 
     col_btn1, col_btn2 = st.columns([0.7, 0.3])
     with col_btn2:
-        if st.button("조건 추가", icon=":material/add:", key=f"{prefix}_add_cond", use_container_width=True):
+        if st.button("조건 추가", key=f"{prefix}_add_cond", use_container_width=True):
             st.session_state[n_conds_key] += 1
             st.rerun()
 
     if n_conds == 0:
-        st.info("조건이 없습니다. (미사용 또는 전체 보유)", icon="ℹ️")
+        st.info("조건이 없습니다. (미사용 또는 전체 보유)", icon="")
         return None
 
     logic = st.radio("조건 간 논리", ["AND (모두)", "OR (하나라도)"], key=f"{prefix}_logic", horizontal=True)
@@ -366,11 +366,11 @@ def signal_group_editor(prefix: str, available_cols: list, label: str, min_conds
             with c_del:
                 can_delete = (n_conds > min_conds)
                 if can_delete:
-                    if st.button(":material/delete:", key=f"{prefix}_del_cond{i}", help=f"조건 {i+1} 삭제"):
+                    if st.button("삭제", key=f"{prefix}_del_cond{i}", help=f"조건 {i+1} 삭제"):
                         st.session_state[n_conds_key] = max(min_conds, n_conds - 1)
                         st.rerun()
                 else:
-                    st.button(":material/delete:", key=f"{prefix}_del_cond{i}_disabled", disabled=True,
+                    st.button("삭제", key=f"{prefix}_del_cond{i}_disabled", disabled=True,
                               help="최소 1개 이상의 조건이 필요합니다" if min_conds > 0 else "")
 
             cond = signal_condition_editor(f"{prefix}_cond{i}", available_cols, scope=scope)
@@ -384,11 +384,11 @@ def signal_group_editor(prefix: str, available_cols: list, label: str, min_conds
     }
 
 
-@st.dialog("🎯 시그널 조건 편집", width="large")
+@st.dialog("시그널 조건 편집", width="large")
 def edit_signals_dialog(scope: str, available_cols: list):
     key_prefix = f"current_{scope}_group"
 
-    st.markdown(f"### {'🟢 매수' if scope == 'buy' else '🔴 매도'} 시그널 로직 설정")
+    st.markdown(f"### {'매수' if scope == 'buy' else '매도'} 시그널 로직 설정")
     st.caption("조건을 추가하고 연산자와 지표를 선택하세요. 변경사항은 자동으로 임시 저장됩니다.")
 
     if key_prefix not in st.session_state:
@@ -420,7 +420,7 @@ def edit_signals_dialog(scope: str, available_cols: list):
 
 
 def render_strategy_sidebar(available_cols: list, ticker: str, sel_name: str):
-    st.sidebar.markdown("### :material/settings: 전략 실행 설정")
+    st.sidebar.markdown("### 전략 실행 설정")
 
     strat_files = list_strategies()
     if strat_files:
@@ -448,7 +448,7 @@ def render_strategy_sidebar(available_cols: list, ticker: str, sel_name: str):
 
     st.sidebar.divider()
 
-    st.sidebar.markdown("#### :material/payments: 자금 및 수량")
+    st.sidebar.markdown("#### 자금 및 수량")
     st.session_state.current_strat["initial_cash"] = st.sidebar.number_input(
         "초기 자금(원)",
         value=st.session_state.current_strat.get("initial_cash", 10_000_000),
@@ -510,7 +510,7 @@ def render_strategy_sidebar(available_cols: list, ticker: str, sel_name: str):
 
     cs = st.session_state.current_strat
     if cs["buy_mode"] in ("dca", "signal+dca"):
-        st.sidebar.markdown("#### :material/event_repeat: 적립식(DCA)")
+        st.sidebar.markdown("#### 적립식(DCA)")
         freqs = ["weekly", "biweekly", "monthly"]
         cs["dca_freq"] = st.sidebar.selectbox(
             "적립 주기", freqs,
@@ -531,7 +531,7 @@ def render_strategy_sidebar(available_cols: list, ticker: str, sel_name: str):
                 "회차당 주수", min_value=1, value=int(cs.get("dca_qty", 1)), key="sb_dca_qty")
 
     st.sidebar.divider()
-    st.sidebar.markdown("#### :material/receipt_long: 체결 및 비용")
+    st.sidebar.markdown("#### 체결 및 비용")
     exec_opts = ["next_open", "close"]
     cs["execution"] = st.sidebar.selectbox(
         "체결 시점", exec_opts,
@@ -560,9 +560,9 @@ def render_strategy_sidebar(available_cols: list, ticker: str, sel_name: str):
     ) / 100
 
     st.sidebar.divider()
-    st.sidebar.markdown("#### :material/schema: 시그널 설정")
+    st.sidebar.markdown("#### 시그널 설정")
 
-    with st.sidebar.expander("🟢 매수 시그널", expanded=False):
+    with st.sidebar.expander("매수 시그널", expanded=False):
         buy_group = st.session_state.current_strat.get("buy_signal")
         if not buy_group or not buy_group.get("conditions"):
             st.info("매수 조건 없음")
@@ -573,7 +573,7 @@ def render_strategy_sidebar(available_cols: list, ticker: str, sel_name: str):
         if st.button("매수 조건 편집", key="sb_edit_buy", use_container_width=True):
             edit_signals_dialog("buy", available_cols)
 
-    with st.sidebar.expander("🔴 매도 시그널", expanded=False):
+    with st.sidebar.expander("매도 시그널", expanded=False):
         sell_group = st.session_state.current_strat.get("sell_signal")
         if not sell_group or not sell_group.get("conditions"):
             st.info("매도 조건 없음")
@@ -751,11 +751,9 @@ def render_strategy_page():
         # ── 결과를 ContentBlock으로 변환 (채팅 안으로) ──
         buy_sig = result.get("buy_signal")
         n_buy_signals = int(buy_sig.sum()) if buy_sig is not None else 0
-        sell_sig = result.get("sell_signal")
-        n_sell_signals = int(sell_sig.sum()) if sell_sig is not None else 0
 
         fig_strategy = build_strategy_chart(df, result, ticker_name)
-        fig_pnl = build_pnl_chart(pv_df, initial_cash)
+        fig_pnl = build_pnl_chart(pv_df, initial_cash, df["Close"] if "Close" in df else None)
         fig_trade_step = build_trade_step_chart(result["trades"], initial_cash)
         fig_return_dist = build_return_dist_chart(result.get("trade_returns", []))
 
@@ -768,34 +766,36 @@ def render_strategy_page():
                     {"label": "Sharpe", "value": f"{metrics.get('sharpe', 0):.2f}"},
                     {"label": "MDD", "value": f"{metrics.get('max_drawdown', 0):.2f}%"},
                 ],
-                title="📊 핵심 지표",
+                title="핵심 지표",
             ),
             ContentBlock(
                 kind="plotly",
                 data=fig_strategy.to_dict(),
-                title=f"📈 {ticker_name} 전략 차트",
-                comment=f"매수 시그널: {n_buy_signals}회 | 매도 시그널: {n_sell_signals}회",
+                title=f"{ticker_name} 전략 차트",
+                comment=(f"체결된 거래만 표시합니다. 매수 신호가 난 날 {n_buy_signals}일 중 실제 체결은 "
+                         f"{metrics.get('buy_count', 0)}회, 청산 {metrics.get('n_exits', 0)}회 "
+                         "(포지션이 없을 때의 매도 신호는 무시)."),
                 collapsible=True,
                 expanded=True,
             ),
             ContentBlock(
                 kind="plotly",
                 data=fig_pnl.to_dict(),
-                title="💰 포트폴리오 가치 변화",
+                title="누적 수익률과 낙폭",
                 collapsible=True,
-                expanded=False,
+                expanded=True,
             ),
             ContentBlock(
                 kind="plotly",
                 data=fig_trade_step.to_dict(),
-                title="📊 거래별 손익",
+                title="체결별 자산",
                 collapsible=True,
                 expanded=False,
             ),
             ContentBlock(
                 kind="plotly",
                 data=fig_return_dist.to_dict(),
-                title="📊 수익률 분포",
+                title="청산 수익률 분포",
                 collapsible=True,
                 expanded=False,
             ),
@@ -814,7 +814,7 @@ def render_strategy_page():
             content_blocks.append(ContentBlock(
                 kind="dataframe",
                 data=trades_display.to_dict("records"),
-                title="📜 거래 내역",
+                title="거래 내역",
                 collapsible=True,
                 expanded=False,
             ))

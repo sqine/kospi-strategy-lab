@@ -95,18 +95,18 @@ def main():
     init_session_state()
 
     menu_items = {
-        "🔍 마켓 스크리너": "Market Screener",
-        "📉 주가 분석": "Stock Analysis",
-        "⚖️ 종목 비교": "Comparative Analysis",
-        "📐 전략 수립": "Strategy Builder",
-        "⚔️ 전략 비교 분석": "Strategy Comparison",
+        "마켓 스크리너": "Market Screener",
+        "주가 분석": "Stock Analysis",
+        "종목 비교": "Comparative Analysis",
+        "전략 수립": "Strategy Builder",
+        "전략 비교 분석": "Strategy Comparison",
         "강건성 보고서": "Robustness Report",
-        "🌐 매크로 분석": "Macro & Market",
-        "📊 데이터 현황": "Data Overview",
-        "⚙️ 설정": "Settings"
+        "매크로 분석": "Macro & Market",
+        "데이터 현황": "Data Overview",
+        "설정": "Settings"
     }
 
-    st.sidebar.markdown("### :material/menu: 메뉴 선택")
+    st.sidebar.markdown("### 메뉴 선택")
 
     menu_options = list(menu_items.keys())
     current_label = next((l for l, p in menu_items.items() if p == st.session_state.active_page), menu_options[0])
@@ -122,7 +122,7 @@ def main():
         st.rerun()
 
     st.sidebar.divider()
-    st.sidebar.markdown("### :material/filter_list: 공통 설정")
+    st.sidebar.markdown("### 공통 설정")
 
     df_for_dates = load_ohlcv(st.session_state.current_ticker)
     if df_for_dates is not None and not df_for_dates.empty:

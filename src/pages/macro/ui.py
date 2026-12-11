@@ -54,7 +54,7 @@ def _calculate_all_sector_indices():
 
 
 def render_macro_sidebar(macro_mapping, sec_df_cols):
-    st.sidebar.markdown("### :material/settings: 매크로 분석 설정")
+    st.sidebar.markdown("### 매크로 분석 설정")
 
     selected_label = st.sidebar.selectbox("집중 분석 매크로 지표", list(macro_mapping.keys()), key="sb_macro_label")
     target_sector = st.sidebar.selectbox("비교할 섹터/지수", sec_df_cols if len(sec_df_cols) > 0 else ["KOSPI 지수"], key="sb_macro_target")
@@ -114,7 +114,7 @@ def render_macro_page():
             content_blocks.append(ContentBlock(
                 kind="plotly",
                 data=fig_dual.to_dict(),
-                title=f"📊 {target_sector} vs {selected_label}",
+                title=f"{target_sector} vs {selected_label}",
                 collapsible=True,
                 expanded=True,
             ))
@@ -158,7 +158,7 @@ def render_macro_page():
             content_blocks.append(ContentBlock(
                 kind="plotly",
                 data=fig_hm.to_dict(),
-                title="🗺️ 상관관계 히트맵",
+                title="상관관계 히트맵",
                 collapsible=True,
                 expanded=False,
             ))
@@ -180,9 +180,9 @@ def render_macro_page():
         macro_tip = ""
         if "USD/KRW" in selected_label:
             if m_change > 1:
-                macro_tip = "\n\n⚠️ **환율 급등**: 원화 약세로 인해 외국인 이탈 가능성이 높아지며, 수출주 유불리를 점검해야 합니다."
+                macro_tip = "\n\n**환율 급등**: 원화 약세로 인해 외국인 이탈 가능성이 높아지며, 수출주 유불리를 점검해야 합니다."
             elif m_change < -1:
-                macro_tip = "\n\n✅ **환율 안정**: 원화 강세 기조로 외국인 수급 개선 및 내수주/항공주 등에 우호적인 환경입니다."
+                macro_tip = "\n\n**환율 안정**: 원화 강세 기조로 외국인 수급 개선 및 내수주/항공주 등에 우호적인 환경입니다."
 
         corr_val = sec_df[target_sector].corr(m_df[m_col]) if target_sector in sec_df.columns else 0
         initial_comment = interpret_macro(

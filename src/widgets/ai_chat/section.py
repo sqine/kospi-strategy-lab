@@ -14,7 +14,6 @@ Tool calling 지원:
 import time
 import streamlit as st
 import streamlit.components.v1 as components
-import importlib
 import src.agents.agent_manager as agent_manager
 from src.widgets.ai_chat import render_ai_message
 from src.widgets.ai_chat.content_blocks import ContentPage
@@ -54,11 +53,11 @@ def _stream_text(text: str, chunk_size: int = 3, delay: float = 0.015):
 
 
 def _split_summary_prompt(summary: str) -> tuple[str, str]:
-    """summary 끝의 '💬 ...' 안내 문구를 분리. (분석 내용, 안내 문구) 반환."""
+    """summary 끝의 '...' 안내 문구를 분리. (분석 내용, 안내 문구) 반환."""
     if not summary:
         return "", ""
-    # "---\n💬 ..." 패턴을 찾아서 분리
-    sep = "---\n💬"
+    # "---\n..." 패턴을 찾아서 분리
+    sep = "---\n"
     idx = summary.rfind(sep)
     if idx >= 0:
         body = summary[:idx].rstrip()
@@ -99,9 +98,9 @@ def _render_pending_actions(page_key: str):
 
     with st.container():
         st.markdown("---")
-        st.markdown("#### :material/smart_toy: AI가 다음 액션을 실행하려고 합니다")
+        st.markdown("#### AI가 다음 액션을 실행하려고 합니다")
         if ai_note:
-            st.info(ai_note, icon="💬")
+            st.info(ai_note)
         for i, action in enumerate(actions):
             st.markdown(f"**{i + 1}.** {action['description']}")
 
@@ -117,12 +116,12 @@ def _render_pending_actions(page_key: str):
 
         col_accept, col_reject, col_spacer = st.columns([1, 1, 3])
         with col_accept:
-            if st.button("수락", icon=":material/check_circle:",
+            if st.button("수락",
                          key=f"accept_{page_key}", type="primary",
                          use_container_width=True):
                 _handle_accept(page_key)
         with col_reject:
-            if st.button("거절", icon=":material/cancel:",
+            if st.button("거절",
                          key=f"reject_{page_key}",
                          use_container_width=True):
                 _handle_reject(page_key)
@@ -216,7 +215,7 @@ def _handle_reject(page_key: str):
 
 # ─── 초기화 확인 다이얼로그 ──────────────────────────────────────────────────
 
-@st.dialog("⚠️ 대화 초기화", width="small")
+@st.dialog("대화 초기화", width="small")
 def _confirm_clear_dialog(page_key: str):
     """초기화 확인 팝업."""
     history_key = "global_chat_history"
@@ -227,7 +226,7 @@ def _confirm_clear_dialog(page_key: str):
     st.warning("대화 내역이 모두 삭제됩니다. 정말 초기화하시겠습니까?")
     c_yes, c_no = st.columns(2)
     with c_yes:
-        if st.button("초기화", icon=":material/delete_forever:",
+        if st.button("초기화",
                      key=f"confirm_yes_{page_key}", type="primary",
                      use_container_width=True):
             st.session_state[history_key] = []
@@ -281,7 +280,6 @@ def render_chat_page(
                 need_init = True
 
     if need_init:
-        importlib.reload(agent_manager)
         ai_config = st.session_state.ai_config
         if use_tools:
             from src.agents.tool_agent import ToolAgent
@@ -348,7 +346,7 @@ def render_chat_page(
         for msg in history:
             msg_page = msg.get("page", page_key)
             if msg["role"] == "tool":
-                with st.expander("🔧 AI 액션 실행 내역", expanded=False):
+                with st.expander("AI 액션 실행 내역", expanded=False):
                     st.caption(_page_tag(msg_page))
                     st.markdown(msg["content"])
             else:
@@ -401,7 +399,7 @@ def render_chat_page(
                         btn_type = act.get("type", "secondary")
                         if st.button(
                             act["label"],
-                            icon=f":material/{act['icon']}:" if act.get("icon") else None,
+                            icon=None,
                             key=f"action_{page_key}_{act['key']}",
                             type=btn_type,
                             use_container_width=True,
@@ -484,7 +482,6 @@ def render_chat_page(
                     with cols[i]:
                         if st.button(
                             item["label"],
-                            icon=":material/tips_and_updates:",
                             key=f"chip_{page_key}_{item['label']}",
                             use_container_width=True,
                         ):
@@ -501,9 +498,9 @@ def render_chat_page(
                 with cmd_cols[i]:
                     # 초기화 버튼은 warning 아이콘
                     if cmd.action == "clear_chat":
-                        icon_str = ":material/warning:"
+                        icon_str = ""
                     else:
-                        icon_str = f":material/{cmd.icon}:" if cmd.icon else None
+                        icon_str = None
                     if st.button(
                         f"{cmd.command}",
                         icon=icon_str,
@@ -609,7 +606,6 @@ def render_chat_page(
             # 대기 중: 정지(취소) 버튼
             cancel_clicked = st.button(
                 "",
-                icon=":material/stop_circle:",
                 key=f"chat_cancel_{page_key}",
                 use_container_width=True,
             )
@@ -628,7 +624,6 @@ def render_chat_page(
         else:
             send_clicked = st.button(
                 "",
-                icon=":material/send:",
                 key=f"chat_send_{page_key}",
                 disabled=has_pending,
                 use_container_width=True,
@@ -690,7 +685,7 @@ def render_chat_page(
             pending_actions = proposal.get("pending_actions", [])
             ai_response = proposal.get("response", "")
 
-            # summary 분리: 분석 본문 + 안내 문구 (💬)
+            # summary 분리: 분석 본문 + 안내 문구 ()
             _s_body, _s_prompt = _split_summary_prompt(
                 page_content.summary if page_content else ""
             )
@@ -703,7 +698,7 @@ def render_chat_page(
                     "tool_executor": tool_executor,
                 }
                 # pending 상태에서는 AI 응답을 히스토리에 추가하지 않음
-                # 수락/거절 UI의 info 박스(💬)로만 표시
+                # 수락/거절 UI의 info 박스()로만 표시
                 # → 사용자가 선택하기 전이므로 "채팅 나오기 전" 상태 유지
                 st.rerun()
             else:

@@ -78,11 +78,11 @@ def save_macro_settings(config):
 
 
 def render_settings_page():
-    st.header("⚙️ Settings & Configuration")
-    tab1, tab2, tab3, tab4 = st.tabs(["📊 Chart Settings", "🛠️ Custom Indicators", "🌍 Macro Data Management", "🪐 AI Configuration"])
+    st.header("Settings & Configuration")
+    tab1, tab2, tab3, tab4 = st.tabs(["Chart Settings", "Custom Indicators", "Macro Data Management", "AI Configuration"])
 
     with tab1:
-        st.markdown("##### 🔘 차트 옵션")
+        st.markdown("##### 차트 옵션")
         st.session_state.log_scale = st.toggle("로그 스케일 적용 (Y축)", value=st.session_state.log_scale)
 
         pf = st.session_state.get('price_format', {"unit": "원", "use_separator": True, "decimal_places": 0})
@@ -95,7 +95,7 @@ def render_settings_page():
         new_show_pct = st.toggle("비율값에 % 기호 표시 (RSI, 등락률 등)", value=rf.get('show_pct_symbol', True))
 
         st.divider()
-        st.markdown("##### 🏷️ 가격/수량 표시 형식")
+        st.markdown("##### 가격/수량 표시 형식")
         col_unit, col_dec = st.columns(2)
         with col_unit:
             unit_options = ["원", "천원", "만원", "억원", "-"]
@@ -107,7 +107,7 @@ def render_settings_page():
             new_dec = st.number_input("소수점 자릿수", min_value=0, max_value=6, value=pf.get('decimal_places', 0), step=1)
         st.caption(f"미리보기: {format_number(75430000, unit_override=new_unit)}  ← 7,543만원 기준 샘플")
 
-        st.markdown("##### 📐 비율/지수 표시 형식")
+        st.markdown("##### 비율/지수 표시 형식")
         new_ratio_dec = st.number_input("소수점 자릿수 (RSI, Stochastic, Bollinger %B 등)",
                                         min_value=0, max_value=6, value=rf.get('decimal_places', 2), step=1)
         st.caption(f"미리보기: {format_ratio(63.7, show_symbol_override=new_show_pct)}")
@@ -118,7 +118,7 @@ def render_settings_page():
 
     with tab2:
         config = load_indicator_config()
-        with st.expander("➕ 새 기술적 지표 추가", expanded=False):
+        with st.expander("새 기술적 지표 추가", expanded=False):
             col1, col2, col3 = st.columns(3)
             categories = sorted(list(set(m['category'] for m in INDICATOR_METADATA.values())))
             selected_cat = col1.selectbox("카테고리", categories)
@@ -157,7 +157,7 @@ def render_settings_page():
 
         macro_config = load_macro_settings()
 
-        with st.expander("➕ 라이브러리에서 매크로 지표 추가", expanded=True):
+        with st.expander("라이브러리에서 매크로 지표 추가", expanded=True):
             lib_options = [f"{m['name']} ({m['symbol']})" for m in macro_config.get('library', [])]
             selected_lib = st.multiselect("추가할 지표 선택", lib_options)
 
@@ -174,7 +174,7 @@ def render_settings_page():
                     st.success(f"{new_count}개의 지표가 활성화되었습니다.")
                     st.rerun()
 
-        with st.expander("⚒️ 커스텀 지표 직접 추가 (yfinance/FRED)", expanded=False):
+        with st.expander("커스텀 지표 직접 추가 (yfinance/FRED)", expanded=False):
             c1, c2, c3, c4 = st.columns([2, 2, 2, 1])
             c_name = c1.text_input("이름 (Ex: US 2Y Yield)", key="c_macro_name")
             c_symbol = c2.text_input("심볼/코드 (Ex: DGS2)", key="c_macro_sym")
@@ -206,19 +206,19 @@ def render_settings_page():
                 st.rerun()
 
         st.divider()
-        if st.button("수급(투자자) 데이터 동기화 (KIS API)", icon=":material/sync:", key="sync_investor_btn"):
+        if st.button("수급(투자자) 데이터 동기화 (KIS API)", key="sync_investor_btn"):
             with st.spinner("수급 데이터 동기화 중..."):
                 try:
                     import src.data_pipeline.investor_collector as investor_collector
                     importlib.reload(investor_collector)
                     for stock in MAJOR_KOSPI_STOCKS:
                         investor_collector.sync_investor_data(stock['Code'])
-                    st.success("✅ 모든 종목의 수급 데이터 동기화가 완료되었습니다.")
+                    st.success("모든 종목의 수급 데이터 동기화가 완료되었습니다.")
                 except Exception as e:
-                    st.error(f"❌ 수급 데이터 동기화 중 오류 발생: {e}")
+                    st.error(f"수급 데이터 동기화 중 오류 발생: {e}")
 
         st.divider()
-        if st.button("전체 매크로 데이터 새로고침 (수집 실행)", icon=":material/refresh:", type="primary"):
+        if st.button("전체 매크로 데이터 새로고침 (수집 실행)", type="primary"):
             from src.widgets.ai_chat import render_data_collection_progress
             progress_callback = render_data_collection_progress()
 
@@ -229,11 +229,11 @@ def render_settings_page():
                     failed_list = macro_collector.collect_macro_data(progress_callback=progress_callback)
 
                     if not failed_list:
-                        st.success("✅ 모든 매크로 데이터 수집이 완료되었습니다.")
+                        st.success("모든 매크로 데이터 수집이 완료되었습니다.")
                     else:
-                        st.warning(f"⚠️ 수집 완료 (일부 실패): {', '.join(failed_list)} 항목의 데이터를 불러오지 못했습니다.")
+                        st.warning(f"수집 완료 (일부 실패): {', '.join(failed_list)} 항목의 데이터를 불러오지 못했습니다.")
                 except Exception as e:
-                    st.error(f"❌ 수집 중 예상치 못한 오류 발생: {e}")
+                    st.error(f"수집 중 예상치 못한 오류 발생: {e}")
 
     with tab4:
         st.subheader("AI 모델")

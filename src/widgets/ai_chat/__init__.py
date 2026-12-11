@@ -15,7 +15,7 @@ def render_data_collection_progress():
         percent = int((current / total) * 100) if total > 0 else 0
         progress_bar.progress(percent)
         if current < total:
-            status_text.text(f"🚀 수집 중 ({current}/{total}): {name}...")
+            status_text.text(f"수집 중 ({current}/{total}): {name}...")
         else:
             status_text.empty()
             progress_bar.empty()
@@ -25,5 +25,5 @@ def render_data_collection_progress():
 
 def render_ai_message(role, content):
     """대화창 스타일의 AI 메시지 컴포넌트"""
-    with st.chat_message(role, avatar="🪐" if role == "assistant" else "👤"):
+    with st.chat_message(role):
         st.markdown(content)
