@@ -148,8 +148,12 @@ def report_html(report: Dict[str, Any]) -> str:
     def table(df: pd.DataFrame) -> str:
         return df.to_html(index=False, border=0, classes="t", escape=True)
 
+    from plotly.offline import get_plotlyjs_version
+    # jsDelivr instead of cdn.plot.ly: also allowed in sandboxed previews
+    plotly_src = f"https://cdn.jsdelivr.net/npm/plotly.js-dist-min@{get_plotlyjs_version()}/plotly.min.js"
+
     def figure(fig, first):
-        return fig.to_html(full_html=False, include_plotlyjs="cdn" if first else False,
+        return fig.to_html(full_html=False, include_plotlyjs=plotly_src if first else False,
                            config={"displaylogo": False, "responsive": True})
 
     parts = [f"<h1>{html.escape(report['title'])}</h1>",

@@ -121,7 +121,7 @@ def test_full_report_and_markdown(frame):
     assert len(figs["ci"].data[0].x) == 200                     # one value per resample
     assert [t.name for t in figs["regime"].data] == ["전략", "같은 비중 보유"]
     html = report_html(rep)
-    assert html.count("plotly-") >= 5 and html.count("cdn.plot.ly") == 1
+    assert html.count("plotly-") >= 5 and html.count("cdn.jsdelivr.net/npm/plotly.js-dist-min@") == 1 and "cdn.plot.ly" not in html
     assert not any(ch in html for ch in "📊🏆⚠️✅🟢🔴")
 
 
