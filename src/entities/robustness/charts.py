@@ -140,6 +140,37 @@ def section_chart(section: Dict[str, Any]) -> Optional[go.Figure]:
     return None
 
 
+BOX_CSS = (
+    ".rb-concl{border:1px solid #d6e4f5;background:#f5f9fe;border-radius:6px;padding:14px 18px;margin:8px 0 20px}"
+    ".rb-concl b{display:block;font-size:14px;margin-bottom:6px;color:#1f3b5c}"
+    ".rb-concl ul{margin:0;padding-left:18px}.rb-concl li{margin:3px 0;line-height:1.6}"
+    ".rb-boxes{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 14px}"
+    ".rb-box{flex:1 1 150px;border:1px solid #e3e3e3;border-radius:6px;padding:10px 14px;background:#fff}"
+    ".rb-box .l{font-size:12px;color:#6b6b6b}.rb-box .v{font-size:20px;font-weight:600;color:#262626;margin:2px 0}"
+    ".rb-box .n{font-size:12px;color:#8a8a8a}"
+)
+
+
+def conclusion_html(lines) -> str:
+    import html
+    if not lines:
+        return ""
+    items = "".join(f"<li>{html.escape(x)}</li>" for x in lines)
+    return f"<div class='rb-concl'><b>결론</b><ul>{items}</ul></div>"
+
+
+def highlights_html(highlights) -> str:
+    """Key figures of a section as a row of boxes."""
+    import html
+    if not highlights:
+        return ""
+    boxes = "".join(
+        f"<div class='rb-box'><div class='l'>{html.escape(h['label'])}</div>"
+        f"<div class='v'>{html.escape(str(h['value']))}</div>"
+        f"<div class='n'>{html.escape(h.get('note') or '')}&nbsp;</div></div>" for h in highlights)
+    return f"<div class='rb-boxes'>{boxes}</div>"
+
+
 def report_html(report: Dict[str, Any]) -> str:
     """Standalone HTML report: the same text, tables and charts as the page."""
     import html
@@ -158,12 +189,14 @@ def report_html(report: Dict[str, Any]) -> str:
 
     parts = [f"<h1>{html.escape(report['title'])}</h1>",
              f"<p class='m'>기간 {report['period'][0]} ~ {report['period'][1]} ({report['days']}거래일)</p>",
+             conclusion_html(report.get("conclusion")),
              "<h2>전략</h2>", "<pre>" + html.escape(report["rules"].replace("**", "")) + "</pre>",
              "<h2>설정</h2>", table(pd.DataFrame({"항목": list(report["settings"]),
                                                "값": [str(v) for v in report["settings"].values()]}))]
     first = True
     for s in report["sections"]:
-        parts += [f"<h2>{html.escape(s['title'])}</h2>", f"<p>{html.escape(s['text'])}</p>"]
+        parts += [f"<h2>{html.escape(s['title'])}</h2>", highlights_html(s.get("highlights")),
+                  f"<p>{html.escape(s['text'])}</p>"]
         fig = equity_chart(report["equity"]) if s["key"] == "summary" else section_chart(s)
         if fig is not None:
             parts.append(figure(fig, first))
@@ -177,6 +210,6 @@ def report_html(report: Dict[str, Any]) -> str:
            "pre{white-space:pre-wrap;font-family:inherit;background:#fafafa;padding:12px;border:1px solid #eee}"
            "table.t{border-collapse:collapse;font-size:13px;margin:12px 0;width:100%}"
            "table.t th,table.t td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left}"
-           "table.t th{color:#555;font-weight:600}")
+           "table.t th{color:#555;font-weight:600}" + BOX_CSS)
     return (f"<!DOCTYPE html><html lang='ko'><head><meta charset='utf-8'><title>{html.escape(report['title'])}</title>"
             f"<style>{css}</style></head><body>{''.join(parts)}</body></html>")

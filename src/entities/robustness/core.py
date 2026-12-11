@@ -85,7 +85,7 @@ def bootstrap_ci(strategy_equity: pd.Series, bench_equity: Optional[pd.Series] =
         data["bench"] = rb.to_numpy()
     n = len(rs)
     if n < 2 * block:
-        raise ValueError("구간이 너무 짧아 신뢰구간을 계산할 수 없습니다")
+        raise ValueError("구간이 너무 짧아 신뢰구간을 계산할 수 없다")
     rng = np.random.default_rng(seed)
     idx = _stationary_indices(n, n_boot, block, rng)
     lo_q, hi_q = (1 - level) / 2 * 100, (1 + level) / 2 * 100
@@ -226,7 +226,7 @@ def walk_forward(df: pd.DataFrame, strategy: Dict[str, Any], kwargs: Dict[str, A
 
     n = len(df)
     if n < train_days + test_days:
-        raise ValueError(f"walk-forward에는 최소 {train_days + test_days}거래일이 필요합니다 (현재 {n})")
+        raise ValueError(f"워크포워드 검증에는 최소 {train_days + test_days}거래일이 필요하다 (현재 {n}거래일)")
 
     folds, oos_returns, base_returns = [], [], []
     start = 0

@@ -10,7 +10,8 @@ import pandas as pd
 import streamlit as st
 
 from src.data_pipeline.loader import load_macro_data, load_ohlcv, get_macro_col
-from src.entities.robustness.charts import equity_chart, report_html, section_chart
+from src.entities.robustness.charts import (BOX_CSS, conclusion_html, equity_chart, highlights_html,
+                                             report_html, section_chart)
 from src.entities.robustness.report import formatted_table, run_report, to_markdown
 from src.entities.strategy.engine import (
     DEFAULT_COMMISSION_RATE, DEFAULT_SELL_TAX_RATE, backtest_kwargs_from_strategy, prepare_strategy_data,
@@ -23,7 +24,7 @@ def _sidebar():
     st.sidebar.markdown("### 보고서 설정")
     strategies = list_strategies_with_defs()
     if not strategies:
-        st.sidebar.warning("저장된 전략이 없습니다. 전략 수립 페이지에서 먼저 저장하세요.")
+        st.sidebar.warning("저장된 전략이 없다. 전략 수립 페이지에서 먼저 저장해야 한다.")
         return None
     names = [s["name"] for s in strategies]
     strat = strategies[names.index(st.sidebar.selectbox("전략", names, key="rb_strategy"))]
@@ -32,7 +33,7 @@ def _sidebar():
 
     px = load_ohlcv(stock["Code"])
     if px is None or px.empty:
-        st.sidebar.error("이 종목의 가격 데이터가 없습니다.")
+        st.sidebar.error("이 종목의 가격 데이터가 없다.")
         return None
     first, last = px.index.min().date(), px.index.max().date()
     c1, c2 = st.sidebar.columns(2)
@@ -58,7 +59,7 @@ def _sidebar():
 def render_robustness_page():
     cfg = _sidebar()
     st.markdown("## 강건성 보고서")
-    st.caption("한 전략을 한 종목에서 여러 방법으로 점검합니다: 같은 비중 보유와의 비교, 신뢰구간, 시장 국면별 성과, "
+    st.caption("한 전략을 한 종목에서 다섯 가지로 점검한다: 같은 비중 보유와의 비교, 신뢰구간, 시장 국면별 성과, "
                "파라미터 민감도, 워크포워드 검증.")
     if cfg is None:
         return
@@ -66,10 +67,10 @@ def render_robustness_page():
         s_def = cfg["strategy"]["def"]
         kw = backtest_kwargs_from_strategy(s_def, initial_cash=cfg["cash"], commission_rate=cfg["fee"],
                                            sell_tax_rate=cfg["tax"], execution=cfg["execution"])
-        with st.spinner("백테스트와 점검을 실행하는 중입니다 (10~30초)"):
+        with st.spinner("백테스트와 점검 실행 중 (10~30초)"):
             df, _ = prepare_strategy_data(cfg["stock"]["Code"], cfg["start"], cfg["end"])
             if df is None or len(df) < 60:
-                st.error("선택한 기간의 데이터가 부족합니다.")
+                st.error("선택한 기간의 데이터가 부족하다.")
                 return
             kospi = load_macro_data("KOSPI")
             index_close = None
@@ -82,11 +83,13 @@ def render_robustness_page():
 
     rep = st.session_state.get("rb_report")
     if not rep:
-        st.write("왼쪽에서 전략과 종목을 고른 뒤 '보고서 생성'을 누르세요.")
+        st.write("왼쪽에서 전략과 종목을 고른 뒤 '보고서 생성'을 누르면 된다.")
         return
 
+    st.markdown(f"<style>{BOX_CSS}</style>", unsafe_allow_html=True)
     st.markdown(f"### {rep['title']}")
     st.write(f"기간 {rep['period'][0]} ~ {rep['period'][1]} ({rep['days']}거래일)")
+    st.markdown(conclusion_html(rep.get("conclusion")), unsafe_allow_html=True)
     c1, c2 = st.columns([3, 2])
     with c1:
         st.markdown("**전략**")
@@ -97,6 +100,8 @@ def render_robustness_page():
 
     for i, sec in enumerate(rep["sections"]):
         st.markdown(f"#### {sec['title']}")
+        if sec.get("highlights"):
+            st.markdown(highlights_html(sec["highlights"]), unsafe_allow_html=True)
         st.write(sec["text"])
         fig = equity_chart(rep["equity"]) if sec["key"] == "summary" else section_chart(sec)
         if fig is not None:
