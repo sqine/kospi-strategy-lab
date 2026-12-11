@@ -82,7 +82,8 @@ def test_apply_keeps_test_settings_and_resets_widgets():
     apply_strategy(state, spec, run_backtest=True, sidebar_keys=("sb_buy_mode",))
     assert state["current_strat"]["name"] == "골든크로스"
     assert state["current_strat"]["initial_cash"] == 5_000_000 and state["current_strat"]["execution"] == "close"
-    assert "sb_buy_mode" not in state and "current_buy_group" not in state and "st_result" not in state
+    assert state["strategy_sidebar_sync"] is True
+    assert "current_buy_group" not in state and "st_result" not in state
     assert state["strategy_run_backtest"] is True
 
 

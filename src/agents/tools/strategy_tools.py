@@ -318,8 +318,9 @@ def apply_strategy(state: Any, spec: Dict[str, Any], run_backtest: bool,
     current = state.get("current_strat") or {}
     keep = {k: current[k] for k in ("initial_cash", "execution", "commission_rate", "sell_tax_rate") if k in current}
     state["current_strat"] = {**spec, **keep}
-    for k in sidebar_keys:
-        state.pop(k, None)
+    # The sidebar widgets are already drawn in this run; the page re-syncs them
+    # from current_strat at the start of the next run.
+    state["strategy_sidebar_sync"] = True
     for scope in ("buy", "sell"):                       # reset the condition editor
         state.pop(f"current_{scope}_group", None)
     state.pop("st_result", None)

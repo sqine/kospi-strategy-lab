@@ -431,9 +431,8 @@ def render_strategy_sidebar(available_cols: list, ticker: str, sel_name: str):
                     loaded["sell_mode"] = "fixed"
                 loaded.setdefault("initial_cash", st.session_state.current_strat.get("initial_cash", 10_000_000))
                 st.session_state.current_strat = loaded
-                # 위젯이 이전 값을 들고 있으면 불러온 값이 무시되므로 사이드바 위젯 상태를 비운다
-                for k in _SIDEBAR_WIDGET_KEYS:
-                    st.session_state.pop(k, None)
+                # 위젯이 이전 값을 들고 있으면 불러온 값이 무시되므로 위젯 값을 직접 맞춘다
+                sync_sidebar_widgets(loaded)
 
         st.sidebar.selectbox(
             "저장된 전략 불러오기",
@@ -581,6 +580,26 @@ def render_strategy_sidebar(available_cols: list, ticker: str, sel_name: str):
     return strat_name
 
 
+def sync_sidebar_widgets(cs: dict):
+    """Write a strategy's values into the sidebar widgets (call before they render)."""
+    ss = st.session_state
+    ss["sb_cash"] = int(cs.get("initial_cash", 10_000_000))
+    ss["sb_buy_mode"] = cs.get("buy_mode", "signal") if cs.get("buy_mode") in ("signal", "dca", "signal+dca") else "signal"
+    ss["sb_sell_mode"] = "fixed" if cs.get("allow_short") else (cs.get("sell_mode") if cs.get("sell_mode") in ("fixed", "pct") else "fixed")
+    ss["sb_sig_qty"] = int(cs.get("signal_buy_qty", 1))
+    ss["sb_sell_qty"] = int(cs.get("sell_qty", 1))
+    ss["sb_sell_pct"] = int(round(float(cs.get("sell_pct", 0.5)) * 100))
+    ss["sb_allow_short"] = bool(cs.get("allow_short", False))
+    ss["sb_dca_freq"] = cs.get("dca_freq", "weekly") if cs.get("dca_freq") in ("weekly", "biweekly", "monthly") else "weekly"
+    ss["sb_dca_use_amount"] = bool(cs.get("dca_use_amount", False))
+    ss["sb_dca_amount"] = int(cs.get("dca_amount", 500_000))
+    ss["sb_dca_qty"] = int(cs.get("dca_qty", 1))
+    ss["sb_execution"] = cs.get("execution", "next_open") if cs.get("execution") in ("next_open", "close") else "next_open"
+    ss["sb_commission"] = float(cs.get("commission_rate", DEFAULT_COMMISSION_RATE)) * 100
+    ss["sb_sell_tax"] = float(cs.get("sell_tax_rate", DEFAULT_SELL_TAX_RATE)) * 100
+    ss["sb_name"] = str(cs.get("name", "신규 전략"))
+
+
 _SIDEBAR_WIDGET_KEYS = (
     "sb_cash", "sb_buy_mode", "sb_sell_mode", "sb_sig_qty", "sb_sell_qty", "sb_sell_pct",
     "sb_allow_short", "sb_dca_freq", "sb_dca_use_amount", "sb_dca_amount", "sb_dca_qty",
@@ -625,6 +644,10 @@ def render_strategy_page():
             "sell_qty": 1,
             "allow_short": False
         }
+
+    # 채팅 에이전트가 전략을 바꿨으면, 사이드바가 그려지기 전에 위젯 값을 맞춘다
+    if st.session_state.pop("strategy_sidebar_sync", False):
+        sync_sidebar_widgets(st.session_state.current_strat)
 
     ticker = st.session_state.get("current_ticker", "005930")
     start_date = st.session_state.get("start_date", datetime.now() - timedelta(days=365*3))
