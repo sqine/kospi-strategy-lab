@@ -47,7 +47,7 @@ def _sidebar():
         fee = st.number_input("수수료(%)", value=DEFAULT_COMMISSION_RATE * 100, step=0.005, format="%.3f", key="rb_fee") / 100
         tax = st.number_input("매도세(%)", value=DEFAULT_SELL_TAX_RATE * 100, step=0.01, format="%.2f", key="rb_tax") / 100
         cash_rate = st.number_input("현금 이자(연 %)", value=0.0, step=0.25, format="%.2f", key="rb_cash_rate",
-                                    help="같은 비중 보유 기준선의 현금 부분에 적용합니다.") / 100
+                                    help="전략과 같은 비중 보유 기준선의 현금에 모두 적용합니다.") / 100
         train = st.number_input("워크포워드 학습 기간(거래일)", value=504, min_value=120, step=21, key="rb_train")
         test = st.number_input("워크포워드 검증 기간(거래일)", value=126, min_value=21, step=21, key="rb_test")
         level = st.selectbox("신뢰구간", [0.90, 0.95, 0.80], key="rb_level", format_func=lambda x: f"{x * 100:.0f}%")

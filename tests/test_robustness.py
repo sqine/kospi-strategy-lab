@@ -113,3 +113,10 @@ def test_full_report_and_markdown(frame):
     md = to_markdown(rep)
     assert md.startswith("# 강건성 보고서: 테스트 · TEST") and "## 5. 워크포워드 검증" in md
     assert not any(ch in md for ch in "📊🏆⚠️✅🟢🔴")          # report style: no icons
+
+
+def test_benchmark_includes_dividends():
+    close = pd.Series([100.0, 100.0, 100.0], index=IDX[:3])
+    divs = pd.Series([0.0, 0.0, 10.0], index=IDX[:3])
+    eq = same_exposure_benchmark(close, 1.0, 1000, dividends=divs, dividend_tax_rate=0.0)
+    assert eq.iloc[-1] == pytest.approx(1100)

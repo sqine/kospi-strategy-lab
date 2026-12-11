@@ -169,6 +169,7 @@ DYNAMIC_COLS = ("avg_cost_basis", "days_held")
 
 DEFAULT_COMMISSION_RATE = 0.00015   # 0.015% per side (typical online brokerage)
 DEFAULT_SELL_TAX_RATE = 0.0020      # KOSPI 2026: transaction tax 0.05% + rural special tax 0.15%
+DEFAULT_DIVIDEND_TAX_RATE = 0.154   # Korean dividend income tax incl. local tax
 
 
 def _rule_is_dynamic(rule_group: Optional[Dict]) -> bool:
@@ -218,6 +219,8 @@ def backtest(
     commission_rate: float = DEFAULT_COMMISSION_RATE,
     sell_tax_rate: float = DEFAULT_SELL_TAX_RATE,
     execution: str = "next_open",
+    cash_rate: float = 0.0,
+    dividend_tax_rate: float = DEFAULT_DIVIDEND_TAX_RATE,
 ) -> Dict[str, Any]:
     """
     Daily single-stock backtest.
@@ -266,7 +269,7 @@ def backtest(
         "cash": float(initial_cash), "holdings": 0, "avg_cost": 0.0,
         "entry_ord": 0.0,          # quantity-weighted entry date (holding-period metric)
         "open_ord": None,          # date the current position was opened (holding_days rule)
-        "fees": 0.0, "taxes": 0.0,
+        "fees": 0.0, "taxes": 0.0, "dividends": 0.0, "interest": 0.0,
     }
     trades_list, portfolio_values = [], []
     holding_periods, trade_returns = [], []
@@ -384,6 +387,9 @@ def backtest(
     dates = df.index
     # No fills on days without trading (halts); orders wait for the next trading day.
     tradable = (df["Volume"].fillna(0) > 0).to_numpy() if "Volume" in df.columns else np.ones(len(df), bool)
+    # Cash dividends per share on their ex-dates (column added by prepare_strategy_data when available)
+    divs = df["Dividend"].fillna(0).to_numpy(dtype=float) if "Dividend" in df.columns else np.zeros(len(df))
+    daily_cash_rate = (1 + cash_rate) ** (1 / 252) - 1
 
     for i in range(len(df)):
         date = dates[i]
@@ -396,6 +402,17 @@ def backtest(
             continue
 
         fill_px = open_ if next_open else close
+
+        # 0) overnight items: interest on cash held since the last trading day, dividends on ex-date
+        if i > 0 and daily_cash_rate and st["cash"] > 0:
+            interest = st["cash"] * daily_cash_rate
+            st["cash"] += interest
+            st["interest"] += interest
+        if divs[i] and st["holdings"]:
+            # longs receive the dividend net of tax; a short position pays it in full
+            amount = st["holdings"] * divs[i] * ((1 - dividend_tax_rate) if st["holdings"] > 0 else 1.0)
+            st["cash"] += amount
+            st["dividends"] += amount
 
         can_fill = bool(tradable[i])
 
@@ -465,6 +482,8 @@ def backtest(
     pv_df = pd.DataFrame(portfolio_values).set_index("date") if portfolio_values else pd.DataFrame()
     metrics = _compute_metrics(pv_df, initial_cash, trades_df, holding_periods, trade_returns,
                                st["fees"], st["taxes"])
+    metrics["total_dividends"] = float(round(st["dividends"], 0))
+    metrics["total_interest"] = float(round(st["interest"], 0))
     return {
         "trades": trades_df,
         "portfolio_value": pv_df,
@@ -545,7 +564,7 @@ def _compute_metrics(pv_df, initial_cash, trades_df, holding_periods, trade_retu
 BACKTEST_PARAM_KEYS = (
     "initial_cash", "signal_buy_qty", "sell_mode", "sell_qty", "sell_pct", "buy_mode",
     "dca_freq", "dca_qty_or_amount", "dca_use_amount", "allow_short",
-    "commission_rate", "sell_tax_rate", "execution",
+    "commission_rate", "sell_tax_rate", "execution", "cash_rate", "dividend_tax_rate",
 )
 
 
@@ -566,6 +585,8 @@ def backtest_kwargs_from_strategy(strategy_def: Dict[str, Any], **overrides) -> 
     }
     if kw["allow_short"] and kw["sell_mode"] == "pct":
         kw["sell_mode"] = "fixed"
+    if "cash_rate" in s:
+        kw["cash_rate"] = float(s["cash_rate"])
     kw.update({k: v for k, v in overrides.items() if v is not None})
     return {k: v for k, v in kw.items() if k in BACKTEST_PARAM_KEYS}
 
@@ -713,4 +734,32 @@ def prepare_strategy_data(ticker_symbol: str, start_date, end_date) -> Tuple[Opt
     from src.data_pipeline.loader import load_ohlcv, load_investor_data
 
     ohlcv = load_ohlcv(ticker_symbol)          # full history, used as warm-up before start_date
-    return build_feature_frame(ohlcv, start_date, end_date, investor=load_investor_data(ticker_symbol))
+    df, cols = build_feature_frame(ohlcv, start_date, end_date, investor=load_investor_data(ticker_symbol))
+    if df is not None:
+        df = attach_dividends(df, load_dividends(ticker_symbol))
+    return df, cols
+
+
+def load_dividends(ticker_symbol: str) -> Optional[pd.Series]:
+    """Cash dividend per share by ex-date from data/dividends/{code}.parquet, if collected."""
+    import os
+    path = f"data/dividends/{ticker_symbol}.parquet"
+    if not os.path.exists(path):
+        return None
+    d = pd.read_parquet(path)
+    s = d["Dividend"] if "Dividend" in d.columns else d.iloc[:, 0]
+    s.index = pd.to_datetime(s.index).tz_localize(None) if getattr(s.index, "tz", None) else pd.to_datetime(s.index)
+    return s.astype(float)
+
+
+def attach_dividends(df: pd.DataFrame, dividends: Optional[pd.Series]) -> pd.DataFrame:
+    """Put each dividend on the first trading day on or after its ex-date (column 'Dividend')."""
+    df = df.copy()
+    df["Dividend"] = 0.0
+    if dividends is None or dividends.empty:
+        return df
+    pos = df.index.searchsorted(dividends.index)
+    for p, amount in zip(pos, dividends.to_numpy()):
+        if p < len(df):
+            df.iloc[p, df.columns.get_loc("Dividend")] += amount
+    return df

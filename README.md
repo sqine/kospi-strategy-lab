@@ -56,6 +56,7 @@ python -m src.data_pipeline.collector         # daily OHLCV, FinanceDataReader
 python -m src.data_pipeline.kis_collector     # investor flow, Korea Investment & Securities API
 python -m src.data_pipeline.macro_collector   # macro series, FRED / yfinance
 python -m src.data_pipeline.sector_generator  # sector indices from OHLCV
+python -m src.data_pipeline.dividend_collector  # cash dividends, Yahoo Finance (optional)
 ```
 
 The Screener snapshot can also be refreshed from the app (`/갱신`).
@@ -169,9 +170,10 @@ Engine: `src/entities/strategy/engine.py` → `backtest()`. A daily, event-loop 
 3. **Order of a day**: DCA buy → yesterday's pending buy → yesterday's pending sell → evaluate today's signals.
 4. **Cash**: buys are cut to the number of shares cash can pay for (including commission); a buy that can't afford one share is skipped. Short sales are not cash-limited and there is no margin model.
 5. **Halts**: no order fills on a day with zero volume (e.g. the 2018 Samsung split halt); pending orders wait for the next trading day. Halt rows stored with zero Open/High/Low are turned into flat bars at the last close before indicators are computed.
-6. **Costs**: commission on every fill, sell tax on every sell (see [Trading costs](#trading-costs)). Both are recorded per trade (`fee`, `tax` columns).
-7. **End of period**: an open position is closed at the last close, with costs (`SELL(FORCED)` / `COVER(FORCED)`).
-8. **Outputs**: trade log, daily portfolio value / cash / holdings, recorded signals, metrics.
+6. **Income**: idle cash earns `cash_rate` (annual, accrued daily; default 0). If `data/dividends/{code}.parquet` exists, cash dividends are credited on the ex-date (first trading day on or after it) net of 15.4% dividend tax; a short position pays them. Prices are split-adjusted but not dividend-adjusted, so without dividend data a buy & hold result understates the real return.
+7. **Costs**: commission on every fill, sell tax on every sell (see [Trading costs](#trading-costs)). Both are recorded per trade (`fee`, `tax` columns).
+8. **End of period**: an open position is closed at the last close, with costs (`SELL(FORCED)` / `COVER(FORCED)`).
+9. **Outputs**: trade log, daily portfolio value / cash / holdings, recorded signals, metrics.
 
 ### Metrics
 
@@ -257,7 +259,7 @@ python scripts/run_example_strategies.py   # writes results/example_strategies/s
 | `ex5_monthly_dca` | Baseline | Buy 500,000 KRW worth on the first trading day of every month; never sell |
 | `ex6_dca_plus_dip` | DCA plus dip buying | ex5 plus 10 extra shares whenever Close < lower Bollinger band |
 
-Results with the app defaults (next-day open, 0.015% commission, 0.20% sell tax), 10M KRW, 2023-01-02 – 2026-03-13:
+Results with the app defaults (next-day open, 0.015% commission, 0.20% sell tax), 10M KRW, 2023-01-02 – 2026-03-13, prices only (no dividends, no cash interest):
 
 | Strategy | Samsung return | Samsung MDD | SK hynix return | SK hynix MDD | Avg. exposure (Samsung / SK hynix) |
 |---|---|---|---|---|---|
@@ -386,5 +388,7 @@ tests/                       engine tests (python -m pytest)
 - Daily OHLCV: [FinanceDataReader](https://github.com/FinanceData/FinanceDataReader)
 - Investor flow (individual / foreign / institutional): Korea Investment & Securities Open API
 - Macro: FRED, yfinance
+
+- Cash dividends: Yahoo Finance via yfinance (`python -m src.data_pipeline.dividend_collector`)
 
 Market data is not included in the repository; run the collectors to build it locally.

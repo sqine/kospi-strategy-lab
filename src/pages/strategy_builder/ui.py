@@ -548,6 +548,11 @@ def render_strategy_sidebar(available_cols: list, ticker: str, sel_name: str):
             value=float(cs.get("sell_tax_rate", DEFAULT_SELL_TAX_RATE)) * 100,
             key="sb_sell_tax", help="증권거래세+농특세. 코스피 2026년 0.20% (2025년 0.15%)",
         ) / 100
+    cs["cash_rate"] = st.sidebar.number_input(
+        "현금 이자(연 %)", min_value=0.0, max_value=20.0, step=0.25, format="%.2f",
+        value=float(cs.get("cash_rate", 0.0)) * 100, key="sb_cash_rate",
+        help="투자하지 않은 현금에 매일 붙는 이자. 배당은 data/dividends에 데이터가 있으면 자동으로 반영됩니다.",
+    ) / 100
 
     st.sidebar.divider()
     st.sidebar.markdown("#### :material/schema: 시그널 설정")
@@ -597,13 +602,14 @@ def sync_sidebar_widgets(cs: dict):
     ss["sb_execution"] = cs.get("execution", "next_open") if cs.get("execution") in ("next_open", "close") else "next_open"
     ss["sb_commission"] = float(cs.get("commission_rate", DEFAULT_COMMISSION_RATE)) * 100
     ss["sb_sell_tax"] = float(cs.get("sell_tax_rate", DEFAULT_SELL_TAX_RATE)) * 100
+    ss["sb_cash_rate"] = float(cs.get("cash_rate", 0.0)) * 100
     ss["sb_name"] = str(cs.get("name", "신규 전략"))
 
 
 _SIDEBAR_WIDGET_KEYS = (
     "sb_cash", "sb_buy_mode", "sb_sell_mode", "sb_sig_qty", "sb_sell_qty", "sb_sell_pct",
     "sb_allow_short", "sb_dca_freq", "sb_dca_use_amount", "sb_dca_amount", "sb_dca_qty",
-    "sb_execution", "sb_commission", "sb_sell_tax", "sb_name",
+    "sb_execution", "sb_commission", "sb_sell_tax", "sb_cash_rate", "sb_name",
 )
 
 
@@ -709,6 +715,7 @@ def render_strategy_page():
             commission_rate=cs.get("commission_rate", DEFAULT_COMMISSION_RATE),
             sell_tax_rate=cs.get("sell_tax_rate", DEFAULT_SELL_TAX_RATE),
             execution=cs.get("execution", "next_open"),
+            cash_rate=cs.get("cash_rate", 0.0),
         )
 
         with st.spinner("백테스트 실행 중..."):

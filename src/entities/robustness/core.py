@@ -39,13 +39,18 @@ def _mdd(r: np.ndarray) -> float:
 # ─── benchmark ───────────────────────────────────────────────────────────────
 
 def same_exposure_benchmark(close: pd.Series, exposure: float, initial_cash: float,
-                            cash_rate: float = 0.0) -> pd.Series:
+                            cash_rate: float = 0.0, dividends: Optional[pd.Series] = None,
+                            dividend_tax_rate: float = 0.154) -> pd.Series:
     """
     Equity of a portfolio that always holds `exposure` (0–1) of its value in the stock
-    and the rest in cash, rebalanced daily, with no trading costs. Comparing a strategy
+    and the rest in cash, rebalanced daily, with no trading costs; dividends (after tax)
+    are reinvested when given. Comparing a strategy
     with this separates timing skill from simply being more or less invested.
     """
     r_stock = close.pct_change().fillna(0.0)
+    if dividends is not None:
+        d = dividends.reindex(close.index).fillna(0.0) * (1 - dividend_tax_rate)
+        r_stock = r_stock + (d / close.shift(1)).fillna(0.0)
     r_cash = (1 + cash_rate) ** (1 / TRADING_DAYS) - 1
     r = exposure * r_stock + (1 - exposure) * r_cash
     r.iloc[0] = 0.0

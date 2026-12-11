@@ -151,6 +151,7 @@ def run_multi_scenario_comparison(
     commission_rate: float = DEFAULT_COMMISSION_RATE,
     sell_tax_rate: float = DEFAULT_SELL_TAX_RATE,
     execution: str = "next_open",
+    cash_rate: float = 0.0,
 ) -> List[Dict]:
     results = []
     total_runs = _count_total_runs(selected_strategies, selected_stocks, scenarios)
@@ -173,12 +174,13 @@ def run_multi_scenario_comparison(
                     strat["name"]: backtest_kwargs_from_strategy(
                         {"signal_buy_qty": signal_buy_qty, "allow_short": allow_short, **strat["def"]},
                         initial_cash=initial_cash, commission_rate=commission_rate,
-                        sell_tax_rate=sell_tax_rate, execution=execution)
+                        sell_tax_rate=sell_tax_rate, execution=execution, cash_rate=cash_rate)
                     for strat in selected_strategies
                 }
                 bench_kw = dict(initial_cash=initial_cash, buy_mode="dca", dca_freq="monthly",
                                 dca_use_amount=True, dca_qty_or_amount=initial_cash,
-                                commission_rate=commission_rate, sell_tax_rate=sell_tax_rate, execution=execution)
+                                commission_rate=commission_rate, sell_tax_rate=sell_tax_rate, execution=execution,
+                                cash_rate=cash_rate)
 
                 def _progress(done, label):
                     status_text.text(f"시뮬레이션: {label} ({current_run + done}/{total_runs})")
@@ -227,6 +229,7 @@ def run_multi_scenario_comparison(
                         commission_rate=commission_rate,
                         sell_tax_rate=sell_tax_rate,
                         execution=execution,
+                        cash_rate=cash_rate,
                     )
                     res = backtest(
                         df=df_prepared,
@@ -421,6 +424,8 @@ def render_strategy_comparison():
             sell_tax_rate = c_tax.number_input(
                 "매도세(%)", min_value=0.0, max_value=1.0, step=0.01, format="%.2f",
                 value=DEFAULT_SELL_TAX_RATE * 100, key="cmp_sell_tax") / 100
+            cash_rate = st.number_input("현금 이자(연 %)", min_value=0.0, max_value=20.0, step=0.25, format="%.2f",
+                                        value=0.0, key="cmp_cash_rate") / 100
 
 
     run_btn = st.session_state.pop("strat_comp_run_strat_comp", False)
@@ -433,6 +438,7 @@ def render_strategy_comparison():
             results = run_multi_scenario_comparison(
                 selected_strats, selected_stocks, scenarios, initial_cash, signal_buy_qty, allow_short,
                 commission_rate=commission_rate, sell_tax_rate=sell_tax_rate, execution=execution,
+                cash_rate=cash_rate,
             )
         st.session_state.cmp_results = results
         st.session_state.cmp_initial_cash = initial_cash

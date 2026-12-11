@@ -122,3 +122,36 @@ def test_forced_exit_pays_costs():
                  commission_rate=0.01, sell_tax_rate=0.01, execution="close")
     assert r["trades"].iloc[-1]["action"] == "SELL(FORCED)"
     assert r["metrics"]["final_value"] == pytest.approx(1_000 - 1 - 1 - 1)
+
+
+def test_cash_interest_accrues_daily():
+    df = frame([100] * 10)
+    r = backtest(df, None, None, initial_cash=1_000_000, cash_rate=0.03,
+                 commission_rate=0, sell_tax_rate=0)
+    expected = 1_000_000 * (1.03 ** (1 / 252)) ** 9
+    assert r["metrics"]["final_value"] == pytest.approx(expected, abs=1)
+    assert r["metrics"]["total_interest"] == pytest.approx(expected - 1_000_000, abs=1)
+
+
+def test_dividends_credited_on_ex_date_after_tax():
+    from src.entities.strategy.engine import attach_dividends
+    df = frame([100] * 6)
+    df.loc[DAYS[0], "flag_buy"] = 1
+    # ex-date on a Saturday moves to the next trading day
+    divs = pd.Series([5.0], index=[DAYS[2] + pd.Timedelta(days=(5 - DAYS[2].weekday()) % 7)])
+    df = attach_dividends(df, divs)
+    r = backtest(df, rule("flag_buy"), None, initial_cash=10_000, signal_buy_qty=10,
+                 commission_rate=0, sell_tax_rate=0, execution="close", dividend_tax_rate=0.154)
+    assert df["Dividend"].sum() == 5.0 and df.index[df["Dividend"] > 0][0].weekday() == 0
+    assert r["metrics"]["total_dividends"] == pytest.approx(10 * 5 * 0.846, abs=0.5)   # reported in whole won
+    assert r["metrics"]["final_value"] == pytest.approx(10_000 + 42.3, abs=0.5)
+
+
+def test_short_position_pays_dividend():
+    from src.entities.strategy.engine import attach_dividends
+    df = frame([100] * 5)
+    df.loc[DAYS[0], "flag_sell"] = 1
+    df = attach_dividends(df, pd.Series([5.0], index=[DAYS[2]]))
+    r = backtest(df, None, rule("flag_sell"), initial_cash=1_000, sell_mode="fixed", sell_qty=1, allow_short=True,
+                 commission_rate=0, sell_tax_rate=0, execution="close")
+    assert r["metrics"]["total_dividends"] == pytest.approx(-5.0)

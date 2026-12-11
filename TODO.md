@@ -19,7 +19,7 @@ Legend: `[x]` done · `[ ]` open · **P0** wrong or misleading results · **P1**
 - [x] **P1** Halt days were stored with Open/High/Low = 0 (e.g. Samsung 2018-04-30 – 05-03, the split halt), distorting high/low indicators and allowing fills on days with no trading. Bars are repaired before indicators; the engine does not fill on zero-volume days.
 - [x] **P1** A download during market hours cached today's intraday row as final and never refreshed it. Today's row is no longer cached before the close, and the last saved days are re-downloaded on every update.
 - [ ] **P2** Show the data-quality report in the Data Overview page (now a script: `scripts/validate_data.py`).
-- [ ] **P1** Dividends are not included (prices are split-adjusted only), and idle cash earns 0%. Add total-return data and a cash interest rate option.
+- [x] **P1** Dividends are not included (prices are split-adjusted only), and idle cash earns 0%. Add total-return data and a cash interest rate option.
 - [ ] **P1** Survivorship: the universe and the sector indices use today's constituents (e.g. a 2022 listing inside past sector returns). Build sector indices from stocks listed at each date; document the universe limitation.
 - [ ] **P2** Investor-flow history is only ~30 days (KIS API limit), so flow-based rules cannot be backtested. Add a long-history source.
 

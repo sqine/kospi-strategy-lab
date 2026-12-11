@@ -45,12 +45,14 @@ def run_report(df: pd.DataFrame, strategy: Dict[str, Any], kwargs: Dict[str, Any
                train_days: int = 504, test_days: int = 126, ci_level: float = 0.90,
                n_boot: int = 1000, cash_rate: float = 0.0) -> Dict[str, Any]:
     initial_cash = kwargs.get("initial_cash", 10_000_000)
+    kwargs = {**kwargs, "cash_rate": cash_rate}
     res = backtest(df, strategy.get("buy_signal"), strategy.get("sell_signal"), **kwargs)
     m = res["metrics"]
     eq = res["portfolio_value"]["portfolio_value"]
     exposure = m.get("exposure_pct", 0.0) / 100
-    bench_same = same_exposure_benchmark(df["Close"], exposure, initial_cash, cash_rate)
-    bench_full = same_exposure_benchmark(df["Close"], 1.0, initial_cash)
+    divs = df["Dividend"] if "Dividend" in df.columns and df["Dividend"].any() else None
+    bench_same = same_exposure_benchmark(df["Close"], exposure, initial_cash, cash_rate, dividends=divs)
+    bench_full = same_exposure_benchmark(df["Close"], 1.0, initial_cash, dividends=divs)
 
     report: Dict[str, Any] = {
         "title": f"강건성 보고서: {strategy.get('name', '전략')} · {stock_label}",
@@ -63,6 +65,7 @@ def run_report(df: pd.DataFrame, strategy: Dict[str, Any], kwargs: Dict[str, Any
             "수수료": f"{kwargs.get('commission_rate', 0) * 100:.3f}%",
             "매도세": f"{kwargs.get('sell_tax_rate', 0) * 100:.2f}%",
             "현금 이자": f"연 {cash_rate * 100:.2f}%",
+            "배당": "포함 (세후, 배당락일 기준)" if divs is not None else "미포함 (배당 데이터 없음)",
         },
         "sections": [],
     }
