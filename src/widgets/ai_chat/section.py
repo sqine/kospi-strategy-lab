@@ -257,6 +257,7 @@ def render_chat_page(
     tools: list = None,
     tool_executor=None,
     actions: list[dict] = None,
+    agent_options: dict = None,
 ):
     """
     Chat-First 페이지 렌더.
@@ -290,6 +291,7 @@ def render_chat_page(
                 agent_name, agent_role,
                 tools=tools, tool_executor=tool_executor,
                 model_name=model_name,
+                **(agent_options or {}),
             )
         else:
             st.session_state[agent_key] = agent_manager.Agent(

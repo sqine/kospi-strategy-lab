@@ -1,0 +1,172 @@
+"""Tests for natural-language strategy tools (src/agents/tools/strategy_tools.py) and ToolAgent."""
+import glob
+import json
+
+import warnings
+
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore")
+    import google.generativeai as genai
+import pytest
+
+from src.agents.tool_agent import ToolAgent
+from src.agents.tools.strategy_tools import (
+    STRATEGY_READ_ONLY_TOOLS, apply_strategy, column_catalog, create_strategy_tool_executor,
+    describe_strategy_action, make_strategy_validator, validate_strategy,
+)
+
+COLS = ["Close", "ma5", "ma20", "ma60", "ma120", "rsi14", "bollinger20_lower", "bollinger20_mid",
+        "bollinger20_upper", "bollinger20_pctb", "Close_q3", "rsi14_mean", "inv_qty_외인"]
+
+GOLDEN = {
+    "name": "골든크로스", "buy_mode": "signal", "signal_buy_qty": 20,
+    "buy_signal": {"logic": "AND", "conditions": [{"type": "price_cross_above", "col_a": "ma5", "col_b": "ma20"}]},
+    "sell_signal": {"logic": "OR", "conditions": [
+        {"type": "price_cross_below", "col_a": "ma5", "col_b": "ma20"},
+        {"type": "holding_days", "threshold_days": 30}]},
+    "sell_mode": "pct", "sell_pct": 1.0,
+}
+
+
+def test_valid_strategy_passes_and_is_normalised():
+    spec, errors, _ = validate_strategy(json.dumps(GOLDEN), COLS)
+    assert errors == []
+    assert spec["signal_buy_qty"] == 20 and spec["sell_mode"] == "pct"
+    assert spec["sell_signal"]["conditions"][1] == {"type": "holding_days", "threshold_days": 30, "min_consec": 1}
+
+
+def test_constant_compare_inferred_without_use_constant_flag():
+    s = {"buy_signal": {"conditions": [{"type": "compare", "col_a": "rsi14", "op": "<=", "constant_value": 30}]}}
+    spec, errors, _ = validate_strategy(s, COLS)
+    assert errors == []
+    c = spec["buy_signal"]["conditions"][0]
+    assert c["use_constant"] is True and c["constant_value"] == 30.0
+
+
+def test_unknown_column_is_rejected_with_suggestion():
+    s = {"buy_signal": {"conditions": [{"type": "compare", "col_a": "RSI_14", "op": "<", "constant_value": 30}]}}
+    _, errors, _ = validate_strategy(s, COLS)
+    assert any("RSI_14" in e for e in errors)
+
+
+def test_bad_values_are_reported():
+    s = {**GOLDEN, "sell_pct": 1.5, "buy_mode": "yolo",
+         "buy_signal": {"conditions": [{"type": "holding_days", "threshold_days": 5}]}}
+    _, errors, _ = validate_strategy(s, COLS)
+    joined = " ".join(errors)
+    assert "sell_pct" in joined and "buy_mode" in joined and "매도 조건에서만" in joined
+
+
+def test_signal_mode_needs_buy_conditions_but_dca_does_not():
+    assert validate_strategy({"buy_mode": "signal"}, COLS)[1]
+    spec, errors, _ = validate_strategy({"buy_mode": "dca", "dca_freq": "monthly", "dca_amount": 300000}, COLS)
+    assert errors == [] and spec["dca_use_amount"] is True and spec["dca_amount"] == 300000
+
+
+def test_invalid_json_string():
+    assert "JSON" in validate_strategy("{not json", COLS)[1][0]
+
+
+def test_bundled_example_strategies_validate():
+    # all example files must be expressible by the agent's schema
+    cols = COLS + ["avg_cost_basis", "days_held"]
+    for path in glob.glob("data/config/strategies/ex*.json"):
+        s = json.load(open(path, encoding="utf-8"))
+        assert validate_strategy(s, cols)[1] == [], path
+
+
+def test_apply_keeps_test_settings_and_resets_widgets():
+    state = {"current_strat": {"initial_cash": 5_000_000, "execution": "close", "name": "old"},
+             "sb_buy_mode": "dca", "current_buy_group": {"x": 1}, "st_result": object()}
+    spec, _, _ = validate_strategy(GOLDEN, COLS)
+    apply_strategy(state, spec, run_backtest=True, sidebar_keys=("sb_buy_mode",))
+    assert state["current_strat"]["name"] == "골든크로스"
+    assert state["current_strat"]["initial_cash"] == 5_000_000 and state["current_strat"]["execution"] == "close"
+    assert "sb_buy_mode" not in state and "current_buy_group" not in state and "st_result" not in state
+    assert state["strategy_run_backtest"] is True
+
+
+def test_executor_tools():
+    state = {"current_strat": dict(GOLDEN)}
+    ex = create_strategy_tool_executor(COLS, state)
+    assert "rsi14" in ex("get_strategy_columns", {"keyword": "rsi"})["columns"]
+    assert "Close_q3" not in column_catalog(COLS)["columns"]          # derived columns only on request
+    assert ex("get_current_strategy", {})["strategy"]["name"] == "골든크로스"
+    bad = ex("propose_strategy", {"strategy_json": json.dumps({"buy_signal": {"conditions": [
+        {"type": "compare", "col_a": "nope", "op": ">", "col_b": "ma20"}]}})})
+    assert bad["success"] is False and state["current_strat"]["name"] == "골든크로스"
+    ok = ex("propose_strategy", {"strategy_json": json.dumps({**GOLDEN, "name": "새 전략"}), "run_backtest": False})
+    assert ok["success"] and state["current_strat"]["name"] == "새 전략" and "strategy_run_backtest" not in state
+
+
+def test_pending_description_is_readable():
+    text = describe_strategy_action("propose_strategy", {"strategy_json": json.dumps(GOLDEN), "run_backtest": True}, COLS)
+    assert "ma5이(가) ma20 상향 돌파" in text and "보유 30일 이상" in text and "백테스트" in text
+
+
+# ── ToolAgent loop with a stubbed Gemini model ───────────────────────────────
+
+class _Resp:
+    def __init__(self, parts):
+        self.candidates = [type("C", (), {"content": genai.protos.Content(role="model", parts=parts)})()]
+        self.text = "".join(p.text for p in parts if p.text)
+
+
+def _call(name, **args):
+    return genai.protos.Part(function_call=genai.protos.FunctionCall(name=name, args=args))
+
+
+class _StubModel:
+    def __init__(self, responses):
+        self.responses, self.seen = list(responses), []
+
+    def generate_content(self, contents):
+        self.seen.append(list(contents))
+        return self.responses.pop(0)
+
+
+def _agent(state, responses):
+    agent = ToolAgent("StrategyAnalyst", "test", tools=[object()],
+                      tool_executor=create_strategy_tool_executor(COLS, state),
+                      read_only_tools=STRATEGY_READ_ONLY_TOOLS,
+                      describe_fn=lambda n, a: describe_strategy_action(n, a, COLS),
+                      validator=make_strategy_validator(COLS))
+    agent.model = _StubModel(responses)
+    return agent
+
+
+def test_agent_fixes_invalid_proposal_before_asking_user():
+    bad = json.dumps({"buy_signal": {"conditions": [{"type": "compare", "col_a": "RSI", "op": "<", "constant_value": 30}]}})
+    good = json.dumps({"name": "RSI 과매도", "buy_signal": {"conditions": [
+        {"type": "compare", "col_a": "rsi14", "op": "<", "constant_value": 30}]}})
+    state = {"current_strat": {}}
+    agent = _agent(state, [
+        _Resp([_call("get_strategy_columns", keyword="rsi")]),
+        _Resp([genai.protos.Part(text="RSI 전략을 제안합니다."), _call("propose_strategy", strategy_json=bad, summary="s")]),
+        _Resp([_call("propose_strategy", strategy_json=good, summary="s", run_backtest=True)]),
+    ])
+    out = agent.propose_actions("ctx", "RSI 30 아래에서 사줘")
+    assert len(out["pending_actions"]) == 1
+    assert "rsi14" in out["pending_actions"][0]["args"]["strategy_json"]
+    assert state["current_strat"] == {}                 # nothing applied before approval
+    # the validation error was sent back to the model
+    assert "RSI" in str(agent.model.seen[2][-1])
+    # approval executes it
+    agent.model.responses.append(_Resp([genai.protos.Part(text="적용했습니다.")]))
+    final, executed = agent.execute_pending(out["pending_actions"], out["contents"])
+    assert executed[0]["result"]["success"] and state["current_strat"]["name"] == "RSI 과매도"
+    assert state["strategy_run_backtest"] is True and final == "적용했습니다."
+
+
+def test_agent_gives_up_cleanly_after_repeated_invalid_proposals():
+    bad = json.dumps({"buy_signal": {"conditions": [{"type": "compare", "col_a": "zzz", "op": "<", "constant_value": 1}]}})
+    agent = _agent({"current_strat": {}}, [_Resp([_call("propose_strategy", strategy_json=bad, summary="s")])
+                                           for _ in range(ToolAgent.MAX_TOOL_ROUNDS)])
+    out = agent.propose_actions("ctx", "q")
+    assert out["pending_actions"] == [] and "검증" in out["response"]
+
+
+def test_plain_text_answer_has_no_actions():
+    agent = _agent({"current_strat": {}}, [_Resp([genai.protos.Part(text="샤프 비율은 ...")])])
+    out = agent.propose_actions("ctx", "샤프가 뭐야?")
+    assert out["pending_actions"] == [] and out["response"].startswith("샤프")

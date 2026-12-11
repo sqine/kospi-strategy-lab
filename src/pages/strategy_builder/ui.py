@@ -14,6 +14,15 @@ from datetime import datetime, timedelta
 from typing import List, Dict, Any, Optional, Tuple
 
 
+from src.entities.strategy.describe import describe_condition
+from src.agents.tools.strategy_tools import (
+    STRATEGY_READ_ONLY_TOOLS,
+    STRATEGY_SYSTEM_RULES,
+    build_strategy_tool_declarations,
+    create_strategy_tool_executor,
+    describe_strategy_action,
+    make_strategy_validator,
+)
 from src.entities.strategy.engine import (
     DEFAULT_COMMISSION_RATE,
     DEFAULT_SELL_TAX_RATE,
@@ -370,37 +379,6 @@ def signal_group_editor(prefix: str, available_cols: list, label: str, min_conds
     }
 
 
-_OP_TEXT = {">": ">", "<": "<", ">=": "≥", "<=": "≤", "==": "="}
-
-
-def describe_condition(c: dict) -> str:
-    """Human-readable one-line description of a saved condition."""
-    t = c.get("type")
-    if t == "compare":
-        rhs = c.get("constant_value") if c.get("use_constant") else c.get("col_b")
-        text = f"{c.get('col_a')} {_OP_TEXT.get(c.get('op', '>'), c.get('op'))} {rhs}"
-    elif t == "price_cross_above":
-        text = f"{c.get('col_a')}이(가) {c.get('col_b')} 상향 돌파"
-    elif t == "price_cross_below":
-        text = f"{c.get('col_a')}이(가) {c.get('col_b')} 하향 돌파"
-    elif t == "bb_touch_lower":
-        text = f"볼린저 하단 터치 ({c.get('bb_id')})"
-    elif t == "bb_touch_upper":
-        text = f"볼린저 상단 터치 ({c.get('bb_id')})"
-    elif t == "holding_days":
-        text = f"보유 {c.get('threshold_days')}일 이상"
-    elif t == "always":
-        text = "항상"
-    else:
-        text = str(t)
-    if int(c.get("min_consec", 1) or 1) > 1:
-        text += f" ({c['min_consec']}일 연속)"
-    gates = [g for g in (c.get("gate_rules") or []) if g]
-    if gates:
-        text += " · 게이트: " + ", ".join(describe_condition(g) for g in gates if "conditions" not in g)
-    return text
-
-
 @st.dialog("🎯 시그널 조건 편집", width="large")
 def edit_signals_dialog(scope: str, available_cols: list):
     key_prefix = f"current_{scope}_group"
@@ -610,6 +588,26 @@ _SIDEBAR_WIDGET_KEYS = (
 )
 
 
+def _strategy_chat_kwargs(available_cols: list) -> dict:
+    """Tools that let the chat agent write strategies (applied only after the user approves)."""
+    cols = available_cols or []
+    return {
+        "tools": build_strategy_tool_declarations(),
+        "tool_executor": create_strategy_tool_executor(cols, st.session_state, _SIDEBAR_WIDGET_KEYS),
+        "agent_options": {
+            "system_rules": STRATEGY_SYSTEM_RULES,
+            "read_only_tools": STRATEGY_READ_ONLY_TOOLS,
+            "describe_fn": lambda name, args: describe_strategy_action(name, args, cols),
+            "validator": make_strategy_validator(cols),
+        },
+    }
+
+
+def _current_strategy_context() -> str:
+    from src.entities.strategy.describe import describe_strategy
+    return "[현재 전략]\n" + describe_strategy(st.session_state.get("current_strat") or {})
+
+
 def render_strategy_page():
     from src.analysis.indicators import calculate_indicators
     from src.entities.strategy.engine import backtest, prepare_strategy_data, run_parameter_sweep
@@ -657,14 +655,16 @@ def render_strategy_page():
             page_key="strategy",
             page_label="전략 수립",
             agent_name="StrategyAnalyst",
-            agent_role="백테스트 결과 분석 및 전략 최적화",
-            build_context=lambda: f"종목: {sel_name} ({ticker}), 전략 미실행 상태",
+            agent_role="말로 설명한 전략을 규칙으로 만들고 백테스트 결과를 분석",
+            build_context=lambda: (f"종목: {sel_name} ({ticker}), 기간: {start_date} ~ {end_date}, 전략 미실행 상태\n"
+                                   + _current_strategy_context()),
             page_content=ContentPage(),
             quick_prompts={},
             actions=[
                 {"label": "백테스트 실행", "icon": "rocket_launch", "key": "run_backtest", "type": "primary", "context": action_context},
                 {"label": "전략 저장", "icon": "save", "key": "save_strategy", "type": "secondary"},
             ],
+            **_strategy_chat_kwargs(available_cols),
         )
 
     if save_clicked:
@@ -839,12 +839,13 @@ def render_strategy_page():
             page_key="strategy",
             page_label="전략 수립",
             agent_name="StrategyAnalyst",
-            agent_role="백테스트 결과 분석 및 전략 최적화",
-            build_context=_build_strategy_context,
+            agent_role="말로 설명한 전략을 규칙으로 만들고 백테스트 결과를 분석",
+            build_context=lambda: _build_strategy_context() + "\n" + _current_strategy_context(),
             page_content=page_content,
             quick_prompts=strategy_prompts,
             actions=[
                 {"label": "백테스트 재실행", "icon": "refresh", "key": "run_backtest", "type": "secondary"},
                 {"label": "전략 저장", "icon": "save", "key": "save_strategy", "type": "secondary"},
             ],
+            **_strategy_chat_kwargs(available_cols),
         )
