@@ -533,9 +533,9 @@ def render_chat_page(
             unsafe_allow_html=True,
         )
     # Runs in the page itself (st.html); the message count makes the markup change on
-    # every new message, so the script runs again.
-    st.html(
-        """<script data-msgs="%d">
+    # every new message, so the script runs again. Older Streamlit versions (no
+    # unsafe_allow_javascript) fall back to the iframe component.
+    _scroll_js = """<script data-msgs="%d">
         try {
             var doc = window.document;
             var spacer = doc.getElementById('chat-bottom-spacer');
@@ -569,10 +569,13 @@ def render_chat_page(
                 }
             }
         } catch(e) {}
-        </script>""" % msg_count,
-        unsafe_allow_javascript=True,
-        width="content",
-    )
+        </script>""" % msg_count
+    try:
+        st.html(_scroll_js, unsafe_allow_javascript=True, width="content")
+    except TypeError:
+        import streamlit.components.v1 as components
+        components.html(_scroll_js.replace("window.document", "window.parent.document")
+                        .replace("window.innerHeight", "window.parent.innerHeight"), height=0)
     if _slash_commands:
         page_only = [c for c in _slash_commands if c.action != "clear_chat"]
         if page_only:
