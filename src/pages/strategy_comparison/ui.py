@@ -25,11 +25,14 @@ from src.entities.strategy.viz import (
     build_return_dist_chart
 )
 from src.entities.strategy.repository import list_strategies_with_defs
-from src.entities.scenario.garch_generator import (
-    fit_and_generate_paths,
+from src.entities.scenario.simulate import (
+    SimulationSpec,
     prepare_synthetic_data,
-    scan_strategy_non_close_refs,
+    simulate_paths,
+    summarize_distribution,
+    unavailable_columns,
 )
+
 from src.shared.constants.stocks import MAJOR_KOSPI_STOCKS
 from src.shared.utils.formatting import format_number
 from src.data_pipeline.loader import load_ohlcv
@@ -38,17 +41,28 @@ from src.widgets.ai_chat.section import render_chat_page
 from src.widgets.ai_chat.data_interpreter import interpret_strategy_comparison
 
 
+# "최근 N년"은 오늘이 아니라 데이터의 마지막 날 기준
 PREDEFINED_SCENARIOS = {
-    "최근 1년": lambda: (date.today() - timedelta(days=365), date.today()),
-    "최근 2년": lambda: (date.today() - timedelta(days=365*2), date.today()),
-    "최근 3년": lambda: (date.today() - timedelta(days=365*3), date.today()),
-    "2020 코로나 급락": lambda: (date(2020, 1, 1), date(2020, 6, 30)),
-    "2020 V자 반등": lambda: (date(2020, 4, 1), date(2021, 1, 31)),
-    "2021 상승장": lambda: (date(2021, 1, 1), date(2021, 12, 31)),
-    "2022 하락장": lambda: (date(2022, 1, 1), date(2022, 12, 31)),
-    "2023 반등장": lambda: (date(2023, 1, 1), date(2023, 12, 31)),
-    "커스텀": lambda: (date.today() - timedelta(days=365), date.today()),
+    "최근 1년": lambda end: (end - timedelta(days=365), end),
+    "최근 2년": lambda end: (end - timedelta(days=365*2), end),
+    "최근 3년": lambda end: (end - timedelta(days=365*3), end),
+    "2020 코로나 급락": lambda end: (date(2020, 1, 1), date(2020, 6, 30)),
+    "2020 V자 반등": lambda end: (date(2020, 4, 1), date(2021, 1, 31)),
+    "2021 상승장": lambda end: (date(2021, 1, 1), date(2021, 12, 31)),
+    "2022 하락장": lambda end: (date(2022, 1, 1), date(2022, 12, 31)),
+    "2023 반등장": lambda end: (date(2023, 1, 1), date(2023, 12, 31)),
+    "커스텀": lambda end: (end - timedelta(days=365), end),
 }
+
+
+def _data_end(stocks: List[Dict]) -> date:
+    """Last date with price data among the selected stocks (falls back to today)."""
+    ends = []
+    for s in stocks:
+        df = load_ohlcv(s["Code"])
+        if df is not None and not df.empty:
+            ends.append(df.index.max().date())
+    return min(ends) if ends else date.today()
 
 
 def _count_total_runs(
@@ -61,10 +75,70 @@ def _count_total_runs(
     total = 0
     for scenario in scenarios:
         if scenario.get("synthetic"):
-            total += n_strats  # 기준 종목 1개만
+            total += n_strats * len(selected_stocks) * scenario["spec"].n_paths
         else:
             total += n_strats * len(selected_stocks)
     return total
+
+
+def _simulated_features(stock: Dict, scenario: Dict) -> tuple:
+    """Simulate paths for one stock and prepare backtest features (cached per settings)."""
+    spec: SimulationSpec = scenario["spec"]
+    key = (stock["Code"], str(scenario["fit_start"]), str(scenario["fit_end"]), repr(spec))
+    cache = st.session_state.setdefault("_sim_cache", {})
+    if key not in cache:
+        full = load_ohlcv(stock["Code"])
+        if full is None or full.empty:
+            raise ValueError("가격 데이터가 없습니다")
+        history = full.loc[:pd.Timestamp(scenario["fit_end"])]
+        fit = history.loc[pd.Timestamp(scenario["fit_start"]):]
+        paths, info = simulate_paths(fit, spec)
+        prepared = [prepare_synthetic_data(p, history=history) for p in paths]
+        cache.clear()                 # keep only the latest set (paths are large)
+        cache[key] = (prepared, info)
+    return cache[key]
+
+
+def _run_synthetic(stock, scenario, strategies, kw_by_strat, bench_kw, progress) -> List[Dict]:
+    """Backtest every strategy on every simulated path and summarise the distribution."""
+    base = {"stock_name": stock["Name"], "stock_code": stock["Code"], "scenario_name": scenario["name"],
+            "synthetic": True}
+    try:
+        prepared, info = _simulated_features(stock, scenario)
+    except Exception as e:
+        return [{**base, "id": f"{s['name']}_{stock['Code']}_{scenario['name']}", "strategy_name": s["name"],
+                 "scenario_start": "-", "scenario_end": "-", "status": f"Error: {e}", "metrics": {}}
+                for s in strategies]
+
+    bench = [backtest(df, None, None, **bench_kw)["metrics"].get("total_return", 0.0) for df in prepared]
+    out, done = [], 0
+    for strat in strategies:
+        s_def = strat["def"]
+        per_path, curves = [], []
+        for df in prepared:
+            res = backtest(df, s_def.get("buy_signal"), s_def.get("sell_signal"), **kw_by_strat[strat["name"]])
+            per_path.append(res["metrics"])
+            curves.append(res["portfolio_value"]["portfolio_value"].to_numpy())
+            done += 1
+            if done % 20 == 0:
+                progress(done, f"{strat['name']} | {stock['Name']} | {scenario['name']}")
+        metric_names = ("total_return", "cagr", "max_drawdown", "sharpe", "win_rate", "exposure_pct",
+                        "buy_count", "final_value", "n_exits")
+        med = {k: float(np.median([m.get(k, 0) for m in per_path])) for k in metric_names}
+        curves = np.vstack(curves)
+        band = pd.DataFrame({"portfolio_value": np.median(curves, axis=0),
+                             "p05": np.percentile(curves, 5, axis=0),
+                             "p95": np.percentile(curves, 95, axis=0)}, index=prepared[0].index)
+        out.append({**base,
+                    "id": f"{strat['name']}_{stock['Code']}_{scenario['name']}",
+                    "strategy_name": strat["name"],
+                    "scenario_start": prepared[0].index[0].date(), "scenario_end": prepared[0].index[-1].date(),
+                    "status": "Success", "metrics": med, "portfolio_value": band,
+                    "dist": summarize_distribution([m["total_return"] for m in per_path], bench),
+                    "mdd_dist": summarize_distribution([m["max_drawdown"] for m in per_path]),
+                    "path_returns": [m["total_return"] for m in per_path],
+                    "bench_median": float(np.median(bench)), "sim_info": info})
+    return out
 
 
 def run_multi_scenario_comparison(
@@ -91,13 +165,28 @@ def run_multi_scenario_comparison(
 
     for stock in selected_stocks:
         for scenario in scenarios:
-            # 가상 시나리오는 기준 종목만 실행
             is_synthetic = scenario.get("synthetic", False)
-            if is_synthetic and stock["Code"] != scenario.get("base_stock_code"):
-                continue
+            stock_name, stock_code = stock["Name"], stock["Code"]
 
-            stock_name = scenario.get("base_stock_name", stock["Name"]) if is_synthetic else stock["Name"]
-            stock_code = scenario.get("base_stock_code", stock["Code"]) if is_synthetic else stock["Code"]
+            if is_synthetic:
+                kw_by_strat = {
+                    strat["name"]: backtest_kwargs_from_strategy(
+                        {"signal_buy_qty": signal_buy_qty, "allow_short": allow_short, **strat["def"]},
+                        initial_cash=initial_cash, commission_rate=commission_rate,
+                        sell_tax_rate=sell_tax_rate, execution=execution)
+                    for strat in selected_strategies
+                }
+                bench_kw = dict(initial_cash=initial_cash, buy_mode="dca", dca_freq="monthly",
+                                dca_use_amount=True, dca_qty_or_amount=initial_cash,
+                                commission_rate=commission_rate, sell_tax_rate=sell_tax_rate, execution=execution)
+
+                def _progress(done, label):
+                    status_text.text(f"시뮬레이션: {label} ({current_run + done}/{total_runs})")
+                    progress_bar.progress(min((current_run + done) / total_runs, 1.0))
+
+                results.extend(_run_synthetic(stock, scenario, selected_strategies, kw_by_strat, bench_kw, _progress))
+                current_run += len(selected_strategies) * scenario["spec"].n_paths
+                continue
 
             for strat in selected_strategies:
                 current_run += 1
@@ -107,14 +196,11 @@ def run_multi_scenario_comparison(
                 s_def = strat['def']
 
                 try:
-                    if is_synthetic:
-                        df_prepared = scenario["synthetic_df"]
-                    else:
-                        df_prepared, _ = prepare_strategy_data(
-                            stock_code,
-                            scenario['start'],
-                            scenario['end']
-                        )
+                    df_prepared, _ = prepare_strategy_data(
+                        stock_code,
+                        scenario['start'],
+                        scenario['end']
+                    )
 
                     if df_prepared is None or df_prepared.empty:
                         results.append({
@@ -238,94 +324,82 @@ def render_strategy_comparison():
             default=["최근 1년", "2022 하락장", "2021 상승장"]
         )
 
+        data_end = _data_end(selected_stocks)
+        st.caption(f"데이터 마지막 날: {data_end} ('최근 N년'은 이 날짜 기준)")
+
         if "커스텀" in chosen_presets:
             with st.expander("커스텀 기간 설정", expanded=True):
-                custom_start = st.date_input("시작일", value=date.today() - timedelta(days=365), key="cmp_custom_start")
-                custom_end = st.date_input("종료일", value=date.today(), key="cmp_custom_end")
+                custom_start = st.date_input("시작일", value=data_end - timedelta(days=365), key="cmp_custom_start")
+                custom_end = st.date_input("종료일", value=data_end, key="cmp_custom_end")
 
         scenarios = []
         for preset in chosen_presets:
             if preset == "커스텀":
                 scenarios.append({
                     "name": f"커스텀 ({st.session_state.get('cmp_custom_start')} ~ {st.session_state.get('cmp_custom_end')})",
-                    "start": st.session_state.get("cmp_custom_start", date.today() - timedelta(days=365)),
-                    "end": st.session_state.get("cmp_custom_end", date.today()),
+                    "start": st.session_state.get("cmp_custom_start", data_end - timedelta(days=365)),
+                    "end": st.session_state.get("cmp_custom_end", data_end),
                 })
             else:
-                s, e = PREDEFINED_SCENARIOS[preset]()
+                s, e = PREDEFINED_SCENARIOS[preset](data_end)
                 scenarios.append({"name": preset, "start": s, "end": e})
 
         st.divider()
 
-        # ── 가상 시나리오 (GARCH) ──────────────────────────────
-        st.markdown("#### :material/science: 가상 시나리오 (GARCH)")
+        # ── 가상 시나리오 (시뮬레이션) ─────────────────────────
+        st.markdown("#### :material/science: 가상 시나리오 (시뮬레이션)")
         use_synthetic = st.toggle("가상 시나리오 추가", value=False, key="cmp_use_synth")
 
         if use_synthetic and selected_stocks:
-            with st.expander("GARCH 시나리오 설정", expanded=True):
-                synth_base_stock = st.selectbox(
-                    "GARCH 기준 종목",
-                    options=[s["Name"] for s in selected_stocks],
-                    key="synth_base_stock",
+            with st.expander("시뮬레이션 설정", expanded=True):
+                method = st.radio(
+                    "방법", ["bootstrap", "garch"], horizontal=True, key="synth_method",
+                    format_func=lambda m: {"bootstrap": "블록 부트스트랩 (권장)", "garch": "GARCH-t"}[m],
+                    help="부트스트랩: 실제 거래일(수익률·갭·고저가·거래량)을 20일 안팎의 블록으로 다시 섞습니다. "
+                         "GARCH-t: 변동성 군집과 두꺼운 꼬리를 모형으로 만듭니다.",
                 )
-                synth_col1, synth_col2 = st.columns(2)
-                synth_start = synth_col1.date_input(
-                    "피팅 시작일",
-                    value=date.today() - timedelta(days=365 * 3),
-                    key="synth_fit_start",
-                )
-                synth_end = synth_col2.date_input(
-                    "피팅 종료일",
-                    value=date.today(),
-                    key="synth_fit_end",
-                )
+                c1, c2 = st.columns(2)
+                synth_start = c1.date_input("과거 데이터 시작", value=data_end - timedelta(days=365 * 3), key="synth_fit_start")
+                synth_end = c2.date_input("과거 데이터 끝", value=data_end, key="synth_fit_end")
+                c3, c4 = st.columns(2)
+                synth_days = c3.number_input("경로 길이(거래일)", value=250, min_value=40, max_value=1000, key="synth_days",
+                                             help="250 ≈ 1년")
+                n_paths = c4.number_input("경로 수", value=200, min_value=20, max_value=2000, step=20, key="synth_n_paths",
+                                          help="많을수록 분포가 안정됩니다. 200개 × 전략 수만큼 백테스트합니다.")
 
-                synth_days = st.number_input(
-                    "시뮬레이션 거래일 수",
-                    value=250, min_value=20, max_value=1000,
-                    key="synth_days",
-                    help="250 ≈ 1년",
-                )
+                vol_presets = {"과거와 같음 (1.0×)": 1.0, "스트레스 (1.5×)": 1.5, "고스트레스 (2.0×)": 2.0, "극단 (3.0×)": 3.0}
+                vol_label = st.selectbox("변동성", list(vol_presets) + ["커스텀"], key="synth_stress")
+                vol_scale = (st.slider("변동성 배수", 0.5, 4.0, 1.5, 0.1, key="synth_vol_custom")
+                             if vol_label == "커스텀" else vol_presets[vol_label])
 
-                _STRESS_PRESETS = {
-                    "보통 (1.0×)": 1.0,
-                    "스트레스 (1.5×)": 1.5,
-                    "고스트레스 (2.0×)": 2.0,
-                    "극단 (3.0×)": 3.0,
-                }
-                stress_col, trend_col = st.columns(2)
+                drift_presets = {"중립 (중앙값 0%/년)": 0.0, "하락 (중앙값 −15%/년)": -0.15,
+                                 "상승 (중앙값 +10%/년)": 0.10, "과거 평균 그대로": None}
+                drift_label = st.selectbox("추세", list(drift_presets) + ["커스텀"], key="synth_trend",
+                                           help="경로들의 중앙값이 이 연수익률이 되도록 맞춥니다. "
+                                                "'과거 평균 그대로'는 과거 데이터 기간의 추세를 미래로 연장하므로 주의하세요.")
+                annual_drift = (st.slider("중앙값 연수익률(%)", -50.0, 50.0, 0.0, 1.0, key="synth_drift_custom") / 100
+                                if drift_label == "커스텀" else drift_presets[drift_label])
 
-                stress_preset = stress_col.selectbox(
-                    "변동성 수준",
-                    list(_STRESS_PRESETS.keys()) + ["커스텀"],
-                    key="synth_stress",
-                )
-                if stress_preset == "커스텀":
-                    vol_multiplier = stress_col.slider("변동성 배수", 0.5, 5.0, 1.5, 0.1, key="synth_vol_custom")
-                else:
-                    vol_multiplier = _STRESS_PRESETS[stress_preset]
+                garch_start = "long_run"
+                if method == "garch":
+                    garch_start = st.radio("시작 변동성", ["long_run", "current"], horizontal=True, key="synth_garch_start",
+                                           format_func=lambda x: {"long_run": "장기 평균", "current": "마지막 날 수준"}[x])
+                seed = st.number_input("난수 시드", value=42, min_value=0, step=1, key="synth_seed",
+                                       help="같은 시드면 같은 경로가 나옵니다.")
 
-                _TREND_PRESETS = {
-                    "현행 유지 (피팅 μ)": None,
-                    "상승 (+5% 연간)": 5.0,
-                    "하락 (−10% 연간)": -10.0,
-                    "횡보 (0%)": 0.0,
-                }
-                trend_preset = trend_col.selectbox(
-                    "추세 조정",
-                    list(_TREND_PRESETS.keys()) + ["커스텀"],
-                    key="synth_trend",
-                )
-                if trend_preset == "커스텀":
-                    annual_drift = trend_col.slider("연간 수익률 (%)", -30.0, 30.0, 0.0, 1.0, key="synth_drift_custom")
-                else:
-                    annual_drift = _TREND_PRESETS[trend_preset]
+                spec = SimulationSpec(method=method, n_paths=int(n_paths), n_days=int(synth_days), vol_scale=float(vol_scale),
+                                      annual_drift=annual_drift, garch_start=garch_start, seed=int(seed))
+                scenarios.append({"name": spec.label(), "synthetic": True, "spec": spec,
+                                  "fit_start": synth_start, "fit_end": synth_end,
+                                  "start": "-", "end": "-"})
+                st.caption(f"종목마다 자기 과거 데이터로 {int(n_paths)}개 경로를 만들고, 결과는 분포(중앙값, 5~95%)로 보여줍니다.")
 
-                n_paths = st.slider("시뮬레이션 경로 수", 1, 10, 3, key="synth_n_paths")
+                flow_cols = sorted({c for strat in selected_strats for c in unavailable_columns(strat["def"])})
+                if flow_cols:
+                    st.warning(f"수급 데이터는 가상 경로에 없어서 **{', '.join(flow_cols)}** 조건은 항상 거짓으로 처리됩니다.")
 
         elif use_synthetic and not selected_stocks:
             st.info("종목을 먼저 선택해 주세요.")
-
         st.divider()
 
         with st.expander(":material/tune: 실행 파라미터", expanded=False):
@@ -348,57 +422,7 @@ def render_strategy_comparison():
                 "매도세(%)", min_value=0.0, max_value=1.0, step=0.01, format="%.2f",
                 value=DEFAULT_SELL_TAX_RATE * 100, key="cmp_sell_tax") / 100
 
-        # ── 가상 시나리오 생성 (실행 버튼 전) ──────────────────
-        if use_synthetic and selected_stocks:
-            base_stock_obj = next((s for s in selected_stocks if s["Name"] == synth_base_stock), None)
-            if base_stock_obj:
-                try:
-                    hist_df = load_ohlcv(base_stock_obj["Code"], synth_start, synth_end)
-                    if hist_df is not None and len(hist_df) >= 100:
-                        paths, garch_params = fit_and_generate_paths(
-                            hist_df["Close"],
-                            n_paths=n_paths,
-                            n_days=synth_days,
-                            vol_multiplier=vol_multiplier,
-                            annual_drift_pct=annual_drift,
-                        )
 
-                        stress_label = stress_preset.split("(")[0].strip() if stress_preset != "커스텀" else f"{vol_multiplier:.1f}×"
-                        trend_label = trend_preset.split("(")[0].strip() if trend_preset != "커스텀" else f"{annual_drift:+.0f}%"
-
-                        for i, path_df in enumerate(paths):
-                            prepared = prepare_synthetic_data(path_df, history=hist_df)
-                            scenarios.append({
-                                "name": f"[SIM] {stress_label}·{trend_label} #{i+1}",
-                                "start": path_df.index[0].date(),
-                                "end": path_df.index[-1].date(),
-                                "synthetic": True,
-                                "synthetic_df": prepared,
-                                "base_stock_code": base_stock_obj["Code"],
-                                "base_stock_name": base_stock_obj["Name"],
-                            })
-
-                        # 경고: 전략이 Close 외 변수를 참조하는 경우
-                        warned_cols = set()
-                        for strat in selected_strats:
-                            refs = scan_strategy_non_close_refs(strat["def"])
-                            warned_cols.update(refs)
-                        if warned_cols:
-                            st.warning(
-                                f"선택하신 전략의 **{', '.join(warned_cols)}** 조건은 "
-                                f"가상 시나리오에서 종가(Close) 기준으로 대체됩니다."
-                            )
-
-                        st.caption(
-                            f"✅ GARCH 피팅 완료 ({base_stock_obj['Name']}, "
-                            f"{len(hist_df)}거래일) → {n_paths}개 경로 생성"
-                        )
-                    else:
-                        st.error("GARCH 피팅을 위한 데이터가 부족합니다 (최소 100거래일 필요).")
-                except Exception as e:
-                    st.error(f"GARCH 피팅 오류: {e}")
-
-    # 액션 바에서 트리거
     run_btn = st.session_state.pop("strat_comp_run_strat_comp", False)
 
     if run_btn and (not selected_strats or not selected_stocks or not scenarios):
@@ -439,13 +463,17 @@ def render_strategy_comparison():
     summary_rows = []
     for r in results:
         m = r.get("metrics", {})
+        d = r.get("dist")
         summary_rows.append({
-            "유형": "가상" if r.get("synthetic") else "실제",
+            "유형": f"가상 ({d['n']}경로, 중앙값)" if d else "실제",
             "전략": r["strategy_name"],
             "종목": r["stock_name"],
             "시나리오": r["scenario_name"],
             "기간": f"{r['scenario_start']} ~ {r['scenario_end']}",
             "총 수익률(%)": round(m.get("total_return", 0), 2),
+            "수익률 5~95%": f"{d['p05']:+.1f} ~ {d['p95']:+.1f}" if d else "-",
+            "손실 확률(%)": round((1 - d["p_positive"]) * 100, 1) if d else None,
+            "단순보유 초과 확률(%)": round(d["p_beat_bench"] * 100, 1) if d and "p_beat_bench" in d else None,
             "MDD(%)": round(m.get("max_drawdown", 0), 2),
             "승률(%)": round(m.get("win_rate", 0), 1),
             "샤프": round(m.get("sharpe", 0), 2),
@@ -500,6 +528,27 @@ def render_strategy_comparison():
             expanded=False,
         ))
 
+        # 가상 시나리오: 경로별 수익률 분포
+        sim_results = [r for r in results if r.get("dist") and r["status"] == "Success"]
+        if sim_results:
+            fig_box = go.Figure()
+            for r in sim_results:
+                fig_box.add_trace(go.Box(y=r["path_returns"], name=f"{r['strategy_name']}<br>{r['stock_name']}",
+                                         boxpoints=False))
+            fig_box.add_hline(y=0, line_dash="dot", line_color="gray")
+            fig_box.update_layout(template="plotly_white", height=420, yaxis_title="경로별 총 수익률 (%)",
+                                  showlegend=False, margin=dict(l=10, r=10, t=30, b=10))
+            info = sim_results[0].get("sim_info", {})
+            content_blocks.append(ContentBlock(
+                kind="plotly",
+                data=fig_box.to_dict(),
+                title="🎲 가상 시나리오 수익률 분포",
+                comment=(f"{sim_results[0]['scenario_name']} · 과거 {info.get('hist_days', '?')}거래일 기준 "
+                         f"(연 변동성 {info.get('hist_ann_vol', 0) * 100:.0f}%). 상자 = 25~75%, 수염 = 1.5 IQR."),
+                collapsible=True,
+                expanded=True,
+            ))
+
         # 누적 수익률 차트 (필터 없이 전체 표시)
         fig_cmp = go.Figure()
         colors = px.colors.qualitative.Plotly
@@ -513,6 +562,12 @@ def render_strategy_comparison():
             pv_series = pv["portfolio_value"]
             norm_pv = (pv_series / initial_cash) * 100
             is_sim = r.get("synthetic", False)
+            if is_sim and "p05" in pv.columns:
+                fig_cmp.add_trace(go.Scatter(x=pv.index, y=pv["p95"] / initial_cash * 100, line=dict(width=0),
+                                             showlegend=False, hoverinfo="skip"))
+                fig_cmp.add_trace(go.Scatter(x=pv.index, y=pv["p05"] / initial_cash * 100, line=dict(width=0),
+                                             fill="tonexty", fillcolor="rgba(120,120,120,0.15)",
+                                             name=f"{r['strategy_name']} | {r['stock_name']} | 5~95%", hoverinfo="skip"))
             fig_cmp.add_trace(go.Scatter(
                 x=pv_series.index,
                 y=norm_pv,

@@ -265,10 +265,33 @@ The full table, including Sharpe, number of exits, win rate and costs, is in `re
 
 **Strategy Comparison** runs every selected (strategy × stock × scenario) combination through the same engine.
 
-- **Historical scenarios**: last 1/2/3 years, 2020 COVID crash, 2020 V-shaped rebound, 2021 bull market, 2022 bear market, 2023 rebound, or a custom range.
-- **Synthetic scenarios** (`src/entities/scenario/garch_generator.py`): fits GARCH(1,1) to the base stock's daily log returns, then simulates N new paths. You choose path length, a volatility multiplier (stress) and an annual drift (trend). Synthetic paths only have a Close price (Open = High = Low = Close, Volume = 0). The page warns you if a strategy uses Open/High/Low/Volume or investor columns.
+**Historical scenarios**: last 1/2/3 years (counted back from the last day of data, shown in the sidebar), 2020 COVID crash, 2020 rebound, 2021 bull market, 2022 bear market, 2023 rebound, or a custom range. Indicators use real history before each scenario's start, so short scenarios are not distorted by warm-up.
 
-Results show up as a summary table, metric heatmaps (strategy × scenario) and overlaid equity curves, followed by the chat interpretation.
+**Simulated scenarios** (`src/entities/scenario/simulate.py`) answer "how would this strategy do on many plausible futures that look like this stock's past?". For each selected stock, the page builds hundreds of paths from that stock's own history and reports the *distribution* of results.
+
+| Method | How a path is built |
+|---|---|
+| Block bootstrap (default) | Resamples real trading days in blocks (stationary bootstrap, mean block 20 days). Each day keeps its real close-to-close return, overnight gap, high/low excursions and volume, so fat tails, intraday ranges and volatility clustering are preserved. |
+| GARCH-t | GARCH(1,1) with Student-t errors fitted to the history. Persistence is capped at 0.99 and the long-run variance is set to the sample variance (variance targeting), so volatility reverts instead of staying at its latest level. Starts at the long-run level by default, or at the last day's level. Gaps, high/low excursions and volume are drawn from real days. |
+
+Controls, both methods:
+
+- **Volatility**: a stable multiplier on daily deviations, e.g. 1.5× stress, 2×, 3×.
+- **Trend**: the *median* annual return of the path set, calibrated exactly. The default is neutral (0%), so a strategy cannot look good just because the past period trended. "Past average" extrapolates the fit window's trend and is labelled as such.
+- **Price limit**: daily moves are clipped to the KRX ±30% limit.
+- **Seed**: the same seed gives the same paths.
+
+Results for simulated scenarios show:
+
+- the median return with the 5–95% range
+- the probability of a loss
+- the probability of beating buy & hold on the same path
+- a box plot of returns per path
+- a median equity curve with a 5–95% band
+
+Investor-flow columns do not exist on simulated paths. Conditions using them are always false, and the page says so.
+
+What the simulation can and cannot tell you: it tests whether a rule's result survives different orderings and intensities of the *same kind* of market the stock has had. It does not create regimes the history never contained (a bootstrap of a calm period will not produce a crash unless you add volatility), and it keeps no dependence between stocks.
 
 ## Known limitations
 
@@ -309,7 +332,7 @@ src/
   pages/                     one folder per page (screener, analysis, comparison,
                              strategy_builder, strategy_comparison, macro, overview, settings)
   entities/strategy/         backtest engine, strategy file I/O, charts
-  entities/scenario/         GARCH path generator
+  entities/scenario/         simulated paths (block bootstrap, GARCH-t)
   widgets/ai_chat/           chat UI, slash commands, rule-based interpreter
   agents/                    Gemini agent, tool-calling agent, screener tools
   analysis/indicators.py     indicator calculations

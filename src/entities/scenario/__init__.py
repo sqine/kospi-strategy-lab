@@ -1,6 +1,8 @@
-# Scenario entity
-from .garch_generator import (
-    fit_and_generate_paths,
+# Scenario entity: synthetic price paths for stress tests
+from .simulate import (
+    SimulationSpec,
     prepare_synthetic_data,
-    scan_strategy_non_close_refs,
+    simulate_paths,
+    summarize_distribution,
+    unavailable_columns,
 )

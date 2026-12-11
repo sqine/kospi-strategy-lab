@@ -22,14 +22,15 @@ Legend: `[x]` done · `[ ]` open · **P0** wrong or misleading results · **P1**
 
 ## 3. Scenarios and simulation
 
-- [ ] **P0** GARCH stress multiplier compounds into the next day's variance (`beta × m²` > 1 for m ≥ 1.5): every stress preset explodes to inf/NaN prices.
-- [ ] **P0** GARCH "normal" scenario simulates ~80% annual volatility vs ~35% realised (Samsung 2023–26): persistence fits at 1.000 and the path starts from the latest (high) conditional variance with no mean reversion.
-- [ ] **P0** Trend presets are mislabelled: "−10%/yr" gives a median of −11% but a mean of +41% because of the inflated volatility; "keep fitted μ" extrapolates the 3-year rally (+38%/yr log drift).
-- [ ] **P1** Normal innovations under-state tails (simulated excess kurtosis 1.5 vs 4.9 real); the ±30% daily price limit is not applied.
-- [ ] **P1** No seed: paths change on every page interaction. 1–10 paths are shown one by one instead of as a distribution with intervals.
-- [ ] **P1** Synthetic paths set Open = High = Low = Close and Volume = 0. Volume/high-low indicators (MFI, OBV, ATR, CCI, Stochastic) silently degenerate, investor-flow conditions silently never fire, and the warning text wrongly says they are "replaced by Close".
-- [ ] **P1** Add block bootstrap of real OHLCV returns as the default simulator (keeps tails, volume and short-range dependence).
-- [ ] **P1** Historical scenarios are hand-picked date ranges, mostly 6–12 months. "Last 1/2/3 years" is measured from today, not from the end of the data (data ending in March gives "last year" = 3 months). Classify regimes from the index (trend × volatility) instead.
+- [x] **P0** GARCH stress multiplier compounds into the next day's variance (`beta × m²` > 1 for m ≥ 1.5): every stress preset explodes to inf/NaN prices.
+- [x] **P0** GARCH "normal" scenario simulates ~80% annual volatility vs ~35% realised (Samsung 2023–26): persistence fits at 1.000 and the path starts from the latest (high) conditional variance with no mean reversion.
+- [x] **P0** Trend presets are mislabelled: "−10%/yr" gives a median of −11% but a mean of +41% because of the inflated volatility; "keep fitted μ" extrapolates the 3-year rally (+38%/yr log drift).
+- [x] **P1** Normal innovations under-state tails (simulated excess kurtosis 1.5 vs 4.9 real); the ±30% daily price limit is not applied.
+- [x] **P1** No seed: paths change on every page interaction. 1–10 paths are shown one by one instead of as a distribution with intervals.
+- [x] **P1** Synthetic paths set Open = High = Low = Close and Volume = 0. Volume/high-low indicators (MFI, OBV, ATR, CCI, Stochastic) silently degenerate, investor-flow conditions silently never fire, and the warning text wrongly says they are "replaced by Close".
+- [x] **P1** Add block bootstrap of real OHLCV returns as the default simulator (keeps tails, volume and short-range dependence).
+- [x] **P1** "Last 1/2/3 years" was measured from today, not from the end of the data (data ending in March gave "last year" = 3 months). Now counted back from the last data day.
+- [ ] **P1** Historical scenarios are hand-picked date ranges, mostly 6–12 months. Classify regimes from the index (trend × volatility) instead.
 
 ## 4. Evaluation
 

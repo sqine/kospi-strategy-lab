@@ -379,9 +379,14 @@ def backtest(
     pending_buy = pending_sell = False
     next_open = execution == "next_open"
 
-    for i, (date, row) in enumerate(df.iterrows()):
-        close = float(row["Close"]) if pd.notna(row["Close"]) else np.nan
-        open_ = float(row["Open"]) if pd.notna(row["Open"]) and row["Open"] > 0 else close
+    closes = df["Close"].to_numpy(dtype=float)
+    opens = df["Open"].to_numpy(dtype=float)
+    dates = df.index
+
+    for i in range(len(df)):
+        date = dates[i]
+        close = closes[i]
+        open_ = opens[i] if (not np.isnan(opens[i]) and opens[i] > 0) else close
         if pd.isna(close) or close <= 0:
             last = portfolio_values[-1]["close"] if portfolio_values else 0
             portfolio_values.append({"date": date, "portfolio_value": st["cash"] + st["holdings"] * last,
@@ -411,7 +416,10 @@ def backtest(
         elif is_buy:
             do_buy(date, close, int(signal_buy_qty), "BUY", close)
 
-        is_sell = signal_today(
+        # A sell signal can only act when there is a position (or shorting is allowed);
+        # skipping it otherwise avoids re-evaluating position-dependent rules every flat day.
+        can_sell = st["holdings"] > 0 or allow_short or (next_open and pending_buy)
+        is_sell = can_sell and signal_today(
             i, date, sell_rule_group, sell_signal_static, has_dynamic_sell, lb_sell, sell_signal_rec)
         if next_open:
             pending_sell = is_sell

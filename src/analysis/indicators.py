@@ -154,7 +154,7 @@ def calculate_indicators(df, config_list):
             # Commodity Channel Index
             tp = (df['High'] + df['Low'] + df['Close']) / 3
             ma = tp.rolling(window=period, min_periods=period).mean()
-            md = tp.rolling(window=period, min_periods=period).apply(lambda x: np.abs(x - x.mean()).mean())
+            md = tp.rolling(window=period, min_periods=period).apply(lambda x: np.abs(x - x.mean()).mean(), raw=True)
             df[ind_id] = (tp - ma) / (0.015 * md + 1e-9)
 
         elif ind_type == 'OBV':

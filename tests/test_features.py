@@ -64,7 +64,7 @@ def test_features_do_not_use_future_rows(project):
 
 
 def test_synthetic_path_gets_real_history_as_warmup(project):
-    from src.entities.scenario.garch_generator import prepare_synthetic_data
+    from src.entities.scenario.simulate import prepare_synthetic_data
 
     path_idx = pd.bdate_range("2025-01-01", periods=60)
     path = pd.DataFrame({c: 60_000.0 for c in ("Open", "High", "Low", "Close")}, index=path_idx)
