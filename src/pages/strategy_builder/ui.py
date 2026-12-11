@@ -258,6 +258,11 @@ def render_compare_row(prefix: str, groups: Dict[str, Dict[str, List[str]]], is_
                     curr_col_b = f"{curr_col_b}_{sel_agg_b}"
 
             result["col_b"] = curr_col_b
+            mult = st.number_input("B × 배수", value=1.0, min_value=0.01, max_value=100.0, step=0.01,
+                                   format="%.2f", key=f"{prefix}_mult_b", label_visibility=v_a,
+                                   help="B에 곱할 값. 예: 평균 단가 × 1.10 = 10% 익절, × 0.95 = 5% 손절")
+            if abs(mult - 1.0) > 1e-9:
+                result["col_b_mult"] = float(mult)
 
     if is_gate:
         with cols[5]:

@@ -119,7 +119,7 @@ Any column produced by `prepare_strategy_data()`:
 - Indicators from `data/config/indicators.json`, e.g. `ma20`, `ema12`, `rsi14`, `bollinger20_lower` / `_mid` / `_upper` / `_pctb`, `macd_20_macd_signal`, `atr14`.
 - Investor flow: `inv_qty_외인`, `inv_amt_기관`, `buy_qty_개인`, … (only if investor data was collected).
 - Derived versions of every numeric column: `_pct_chg`, `_log_chg`, and 100-day rolling `_max`, `_min`, `_q1`, `_median`, `_q3`, `_mean` (e.g. `Close_q3`, `rsi14_median`).
-- `avg_cost_basis` — the position's average buy price, updated during the backtest (e.g. sell when `Close > avg_cost_basis`).
+- `avg_cost_basis` — the position's average buy price, updated during the backtest. A compare rule can scale its right-hand column with `col_b_mult` ("B × 배수" in the editor): `Close >= avg_cost_basis × 1.10` is a 10% take-profit, `Close <= avg_cost_basis × 0.95` a 5% stop-loss.
 - `days_held` — calendar days since the current position was opened (what `holding_days` uses).
 
 ### Position sizing
@@ -340,7 +340,6 @@ Example: 예시3 (Bollinger + RSI) on Samsung, 2016–2026:
 4. **Shorts** have no margin, borrow fee or cash limit.
 5. **Sharpe** uses a 0% risk-free rate.
 6. **Survivorship**: the stock list is today's listed stocks, so delisted companies never appear. Sector indices now chain the daily returns of members that were trading on each day (a later listing no longer distorts earlier history), but membership is still today's list.
-7. **Legacy code**: `src/ui/`, `src/analysis/strategy_engine.py` and `src/analysis/strategy_viz.py` are the pre-refactor versions and are not used by the app; the app uses `src/pages/` and `src/entities/`.
 
 ### Changelog: engine fixes
 

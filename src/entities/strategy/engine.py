@@ -32,7 +32,9 @@ def _compute_primary(df: pd.DataFrame, rule: Dict[str, Any]) -> pd.Series:
             if rule.get("use_constant", False):
                 target = float(rule.get("constant_value", 0))
             else:
-                target = df[col_b] if _ensure_col(df, col_b) else None
+                # optional multiplier on B: Close >= avg_cost_basis * 1.10 (take profit),
+                # Close <= bb_lower * 1.02 (near the lower band)
+                target = df[col_b] * float(rule.get("col_b_mult", 1.0)) if _ensure_col(df, col_b) else None
 
             if target is not None:
                 a_vals = df[col_a]

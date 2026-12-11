@@ -79,6 +79,14 @@ def _validate_condition(c: Any, cols: List[str], scope: str, path: str, errors: 
         else:
             out["use_constant"] = False
             out["col_b"] = col("col_b")
+            if c.get("col_b_mult") not in (None, 1, 1.0):
+                try:
+                    m = float(c.get("col_b_mult"))
+                    if not 0 < m <= 100:
+                        raise ValueError
+                    out["col_b_mult"] = m
+                except (TypeError, ValueError):
+                    errors.append(f"{path}.col_b_mult: 0보다 크고 100 이하인 숫자가 필요합니다")
     elif t in ("price_cross_above", "price_cross_below"):
         out["col_a"] = col("col_a")
         out["col_b"] = col("col_b")
@@ -239,12 +247,15 @@ STRATEGY_SYSTEM_RULES = """[전략 생성 규칙]
    조건 종류:
    - {"type": "compare", "col_a": "rsi14", "op": "<=", "use_constant": true, "constant_value": 30}
    - {"type": "compare", "col_a": "Close", "op": ">", "col_b": "ma60"}
+   - {"type": "compare", "col_a": "Close", "op": ">=", "col_b": "avg_cost_basis", "col_b_mult": 1.10}
+     (col_b_mult: B에 곱할 배수. 10% 익절 = avg_cost_basis × 1.10, 5% 손절 = Close <= avg_cost_basis × 0.95,
+      볼린저 하단 근처 = Close <= bb_lower × 1.02)
    - {"type": "price_cross_above" | "price_cross_below", "col_a": "ma5", "col_b": "ma20"}
    - {"type": "holding_days", "threshold_days": 30}   (매도 조건 전용, 매수 후 n일 경과)
    - 어느 조건에나 "min_consec": n (n일 연속), "gate_rules": [추가 조건] (AND) 을 붙일 수 있습니다.
    - avg_cost_basis(평균 단가)와 days_held(보유 일수)는 포지션에 따라 바뀌는 컬럼으로, 매도 조건에 씁니다.
-   - 'X% 수익 시 매도' 같은 비율 조건은 직접 표현할 수 없습니다. 이럴 때는 가능한 대안
-     (예: Close > avg_cost_basis 와 RSI 조건 조합)을 쓰고 summary에 한계를 밝히세요.
+   - 'X% 수익 시 매도', 'Y% 손실 시 손절'은 avg_cost_basis와 col_b_mult로 표현하세요.
+   - '근처', '부근'처럼 모호한 표현은 적당한 배수(예: 2%)를 고르고 summary에 그 값을 밝히세요.
 5. 매매는 신호 다음 날 시가에 체결되고 수수료·매도세가 반영된다는 점을 염두에 두세요.
 6. 사용자가 결과를 바로 보고 싶어 하면 run_backtest를 true로 두세요.
 7. 백테스트 결과에 대한 질문에는 도구 없이 텍스트로 답하세요. 결과가 좋아 보여도 과최적화와

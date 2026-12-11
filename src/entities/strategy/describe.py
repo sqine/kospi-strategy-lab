@@ -15,6 +15,8 @@ def describe_condition(c: Dict[str, Any]) -> str:
     t = c.get("type")
     if t == "compare":
         rhs = c.get("constant_value") if c.get("use_constant") else c.get("col_b")
+        if not c.get("use_constant") and c.get("col_b_mult") not in (None, 1, 1.0):
+            rhs = f"{rhs} × {float(c['col_b_mult']):g}"
         text = f"{c.get('col_a')} {_OP_TEXT.get(c.get('op', '>'), c.get('op'))} {rhs}"
     elif t == "price_cross_above":
         text = f"{c.get('col_a')}이(가) {c.get('col_b')} 상향 돌파"

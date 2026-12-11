@@ -25,7 +25,7 @@ from typing import Any, Dict, List, Optional
 
 PROVIDERS = {
     "gemini": {"label": "Google Gemini", "env": "GOOGLE_API_KEY", "default_model": "gemini-3.1-flash-lite-preview",
-               "models": ["gemini-3.1-flash-lite-preview", "gemini-3.1-pro-preview", "gemini-2.5-flash"]},
+               "models": ["gemini-3.1-flash-lite-preview", "gemini-3.1-pro-preview"]},
     "openai": {"label": "OpenAI", "env": "OPENAI_API_KEY", "default_model": "gpt-5-mini",
                "models": ["gpt-5-mini", "gpt-5", "gpt-4.1-mini"]},
     "anthropic": {"label": "Anthropic Claude", "env": "ANTHROPIC_API_KEY", "default_model": "claude-sonnet-5-5",
@@ -68,13 +68,37 @@ def _json(x) -> str:
     return x if isinstance(x, str) else json.dumps(x, ensure_ascii=False, default=str)
 
 
+TRANSIENT_MARKERS = ("429", "500", "502", "503", "504", "unavailable", "overloaded", "rate limit",
+                     "resource_exhausted", "timeout", "timed out", "high demand")
+
+
+def is_transient(err: Exception) -> bool:
+    status = getattr(err, "status_code", None) or getattr(err, "code", None)
+    if isinstance(status, int) and (status == 429 or status >= 500):
+        return True
+    msg = str(err).lower()
+    return any(m in msg for m in TRANSIENT_MARKERS)
+
+
 class LLMProvider:
     name = "base"
+    retries = 3              # extra attempts on temporary errors (rate limit, overload, 5xx)
+    backoff = 2.0            # seconds, doubled each attempt
 
     def __init__(self, model: str):
         self.model = model
 
     def complete(self, system: str, messages: List[Dict], tools: Optional[List[ToolSpec]] = None) -> Reply:
+        import time
+        for attempt in range(self.retries + 1):
+            try:
+                return self._complete(system, messages, tools)
+            except Exception as e:
+                if attempt == self.retries or not is_transient(e):
+                    raise
+                time.sleep(self.backoff * (2 ** attempt))
+
+    def _complete(self, system, messages, tools=None) -> Reply:
         raise NotImplementedError
 
 
@@ -111,7 +135,7 @@ class OpenAIProvider(LLMProvider):
             client = OpenAI(api_key=api_key, base_url=base_url)
         self.client = client
 
-    def complete(self, system, messages, tools=None) -> Reply:
+    def _complete(self, system, messages, tools=None) -> Reply:
         kw = {"model": self.model, "messages": to_openai_messages(system, messages)}
         if tools:
             kw["tools"] = to_openai_tools(tools)
@@ -159,7 +183,7 @@ class AnthropicProvider(LLMProvider):
         self.client = client
         self.max_tokens = max_tokens
 
-    def complete(self, system, messages, tools=None) -> Reply:
+    def _complete(self, system, messages, tools=None) -> Reply:
         kw = {"model": self.model, "max_tokens": self.max_tokens, "system": system,
               "messages": to_anthropic_messages(messages)}
         if tools:
@@ -209,7 +233,7 @@ class GeminiProvider(LLMProvider):
                     out.append(T.Content(role="user", parts=[part]))
         return out
 
-    def complete(self, system, messages, tools=None) -> Reply:
+    def _complete(self, system, messages, tools=None) -> Reply:
         T = self.types
         config = T.GenerateContentConfig(
             system_instruction=system or None,

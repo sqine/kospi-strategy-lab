@@ -168,3 +168,16 @@ def test_no_provider_means_ai_off():
     agent = ToolAgent("A", "r", tools=[], provider=None, config={"provider": "openai"})
     if agent.provider is None:          # no OPENAI_API_KEY in the test environment
         assert "꺼져" in agent.propose_actions("c", "q")["response"]
+
+
+def test_col_b_mult_validated_and_described():
+    from src.entities.strategy.describe import describe_condition
+    spec = {"buy_signal": {"conditions": [{"type": "always"}]},
+            "sell_signal": {"conditions": [{"type": "compare", "col_a": "Close", "op": ">=",
+                                            "col_b": "avg_cost_basis", "col_b_mult": 1.1}]}}
+    strat, errors, _ = validate_strategy(spec, COLS + ["avg_cost_basis"])
+    cond = strat["sell_signal"]["conditions"][0]
+    assert not errors and cond["col_b_mult"] == 1.1
+    assert "avg_cost_basis × 1.1" in describe_condition(cond)
+    spec["sell_signal"]["conditions"][0]["col_b_mult"] = -2
+    assert validate_strategy(spec, COLS + ["avg_cost_basis"])[1]

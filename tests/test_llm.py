@@ -79,3 +79,27 @@ def test_make_provider_without_key_returns_none(monkeypatch):
     assert make_provider({"provider": "anthropic"}) is None
     p = make_provider({"provider": "ollama", "model_name": "qwen3:8b", "base_url": "http://localhost:11434/v1"})
     assert isinstance(p, OpenAIProvider) and p.model == "qwen3:8b"
+
+
+def test_transient_errors_are_retried():
+    calls = []
+
+    def create(**kw):
+        calls.append(1)
+        if len(calls) < 3:
+            raise RuntimeError("503 UNAVAILABLE: high demand")
+        return NS(choices=[NS(message=NS(content="ok", tool_calls=None))])
+
+    p = OpenAIProvider("m", client=NS(chat=NS(completions=NS(create=create))))
+    p.backoff = 0
+    assert p.complete("s", [{"role": "user", "content": "x"}]).text == "ok" and len(calls) == 3
+
+    def bad(**kw):
+        raise ValueError("invalid schema")
+    p2 = OpenAIProvider("m", client=NS(chat=NS(completions=NS(create=bad))))
+    p2.backoff = 0
+    try:
+        p2.complete("s", [])
+        assert False
+    except ValueError:
+        pass

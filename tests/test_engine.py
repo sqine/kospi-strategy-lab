@@ -155,3 +155,13 @@ def test_short_position_pays_dividend():
     r = backtest(df, None, rule("flag_sell"), initial_cash=1_000, sell_mode="fixed", sell_qty=1, allow_short=True,
                  commission_rate=0, sell_tax_rate=0, execution="close")
     assert r["metrics"]["total_dividends"] == pytest.approx(-5.0)
+
+
+def test_col_b_multiplier_take_profit():
+    import pandas as pd
+    from src.entities.strategy.engine import _compute_primary
+    df = pd.DataFrame({"Close": [100.0, 105.0, 110.5, 111.0], "avg_cost_basis": [100.0] * 4})
+    rule = {"type": "compare", "col_a": "Close", "op": ">=", "col_b": "avg_cost_basis", "col_b_mult": 1.10}
+    assert _compute_primary(df, rule).tolist() == [False, False, True, True]
+    rule.pop("col_b_mult")
+    assert _compute_primary(df, rule).tolist() == [True] * 4
