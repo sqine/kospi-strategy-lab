@@ -33,14 +33,14 @@ Legend: `[x]` done · `[ ]` open · **P0** wrong or misleading results · **P1**
 - [x] **P1** Synthetic paths set Open = High = Low = Close and Volume = 0. Volume/high-low indicators (MFI, OBV, ATR, CCI, Stochastic) silently degenerate, investor-flow conditions silently never fire, and the warning text wrongly says they are "replaced by Close".
 - [x] **P1** Add block bootstrap of real OHLCV returns as the default simulator (keeps tails, volume and short-range dependence).
 - [x] **P1** "Last 1/2/3 years" was measured from today, not from the end of the data (data ending in March gave "last year" = 3 months). Now counted back from the last data day.
-- [ ] **P1** Historical scenarios are hand-picked date ranges, mostly 6–12 months. Classify regimes from the index (trend × volatility) instead.
+- [x] **P1** Historical scenarios are hand-picked date ranges, mostly 6–12 months. Classify regimes from the index (trend × volatility) instead. Done in the robustness report; the fixed presets remain for quick looks.
 
 ## 4. Evaluation
 
-- [ ] **P1** Everything is in-sample: strategies, examples and parameter sweeps are judged on the period they were designed on. Add walk-forward / train-test splits.
-- [ ] **P1** Compare against buy & hold at the same average exposure, not only full buy & hold.
-- [ ] **P2** Parameter-sensitivity view (how much results move when a threshold changes), using `run_parameter_sweep`.
-- [ ] **P2** Report intervals (bootstrap) for return, Sharpe and MDD instead of single numbers.
+- [x] **P1** Everything is in-sample: strategies, examples and parameter sweeps are judged on the period they were designed on. Add walk-forward / train-test splits.
+- [x] **P1** Compare against buy & hold at the same average exposure, not only full buy & hold.
+- [x] **P2** Parameter-sensitivity view (how much results move when a threshold changes), using `run_parameter_sweep`.
+- [x] **P2** Report intervals (bootstrap) for return, Sharpe and MDD instead of single numbers.
 
 ## 5. Other
 

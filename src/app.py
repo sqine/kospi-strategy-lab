@@ -28,6 +28,7 @@ from src.pages.overview.ui import render_overview_page
 from src.pages.settings.ui import render_settings_page
 from src.pages.strategy_builder.ui import render_strategy_page
 from src.pages.strategy_comparison.ui import render_strategy_comparison
+from src.pages.robustness.ui import render_robustness_page
 from src.widgets.date_picker import render_date_range_picker
 from src.shared.constants.stocks import MAJOR_KOSPI_STOCKS
 from src.data_pipeline.loader import load_indicator_config, load_ohlcv
@@ -99,6 +100,7 @@ def main():
         "⚖️ 종목 비교": "Comparative Analysis",
         "📐 전략 수립": "Strategy Builder",
         "⚔️ 전략 비교 분석": "Strategy Comparison",
+        "강건성 보고서": "Robustness Report",
         "🌐 매크로 분석": "Macro & Market",
         "📊 데이터 현황": "Data Overview",
         "⚙️ 설정": "Settings"
@@ -148,6 +150,8 @@ def main():
         render_comparison_page()
     elif page == "Strategy Comparison":
         render_strategy_comparison()
+    elif page == "Robustness Report":
+        render_robustness_page()
     elif page == "Macro & Market":
         render_macro_page()
     elif page == "Data Overview":

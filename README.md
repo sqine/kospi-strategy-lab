@@ -16,8 +16,9 @@ KOSPI Strategy Lab is a Streamlit app for building rule-based trading strategies
 6. [Example result](#example-result)
 7. [Example strategies](#example-strategies)
 8. [Comparing strategies and scenarios](#comparing-strategies-and-scenarios)
-9. [Known limitations](#known-limitations)
-10. [Project structure](#project-structure)
+9. [Robustness report](#robustness-report)
+10. [Known limitations](#known-limitations)
+11. [Project structure](#project-structure)
 
 ## Features
 
@@ -27,7 +28,8 @@ KOSPI Strategy Lab is a Streamlit app for building rule-based trading strategies
 | **Stock Analysis** | Price chart with configurable indicators (MA, EMA, Bollinger, RSI, MACD, Stochastic, ATR, CCI, OBV, MFI, Parabolic SAR, volume MA/ROC; ADX, ROC, CMF, StdDev and rolling quantiles can be added in `data/config/indicators.json`) and investor flow (individual / foreign / institutional net buying). |
 | **Comparative Analysis** | Return and volatility of several stocks side by side. |
 | **Strategy Builder** | Define buy/sell rules from indicators, choose position sizing, run a backtest, save the strategy as JSON. |
-| **Strategy Comparison** | Run saved strategies × stocks × scenarios (historical periods or GARCH-simulated paths) and compare metrics in tables and heatmaps. |
+| **Strategy Comparison** | Run saved strategies × stocks × scenarios (historical periods or simulated paths) and compare metrics in tables and heatmaps. |
+| **Robustness Report** | One strategy on one stock: same-exposure benchmark, bootstrap intervals, regimes, parameter sensitivity, walk-forward. Report layout, downloadable as Markdown. |
 | **Macro & Market** | Macro series from FRED / yfinance (rates, FX, VIX, oil …) next to the market. |
 | **Data Overview / Settings** | Data coverage, data refresh, chart and AI model settings. |
 
@@ -308,6 +310,24 @@ Investor-flow columns do not exist on simulated paths. Conditions using them are
 
 What the simulation can and cannot tell you: it tests whether a rule's result survives different orderings and intensities of the *same kind* of market the stock has had. It does not create regimes the history never contained (a bootstrap of a calm period will not produce a crash unless you add volatility), and it keeps no dependence between stocks.
 
+## Robustness report
+
+The **강건성 보고서** page checks one strategy on one stock in five ways and writes the findings as short sentences and tables. The same report can be downloaded as Markdown.
+
+| Section | What it answers |
+|---|---|
+| 1. Summary | Strategy against two benchmarks: buy & hold, and a *same-exposure* benchmark that always holds the strategy's average exposure (rebalanced daily, no costs). The second comparison separates timing skill from simply being more or less invested. |
+| 2. Confidence intervals | Stationary block bootstrap (blocks of about 20 days, 1,000 resamples) of daily returns. Gives intervals for annual return, Sharpe, max drawdown and excess return over the same-exposure benchmark. If the excess interval contains 0, the strategy is not distinguishable from holding the same amount. |
+| 3. Market regimes | Each day is labelled from the KOSPI index, using only data up to that day. Trend: above or below the 120-day average. Volatility: 20-day volatility above or below its median so far. Strategy and benchmark returns are compared within each of the four regimes. |
+| 4. Parameter sensitivity | Every numeric threshold (RSI level, holding days, consecutive days…) is moved one at a time by ±10–20% (small integers by ±1–2). Large swings mean the current value is likely a lucky spot. |
+| 5. Walk-forward | On a rolling training window (default 504 days), pick the best threshold combination by Sharpe, then run it on the next window (default 126 days). The gap between training and test Sharpe measures overfitting. The test windows are also compared with the original thresholds. |
+
+Example: 예시3 (Bollinger + RSI) on Samsung, 2016–2026:
+
+- It returned +0.8% a year against +1.2% for the same-exposure benchmark. The 90% interval for the excess return is −2.5% to +1.9%, so the signals add nothing measurable.
+- It did better than the benchmark only in falling, high-volatility markets.
+- Walk-forward Sharpe dropped from 0.65 in training to 0.42 in testing.
+
 ## Known limitations
 
 1. **Single stock per backtest**: no portfolio-level allocation or rebalancing across stocks.
@@ -348,6 +368,7 @@ src/
                              strategy_builder, strategy_comparison, macro, overview, settings)
   entities/strategy/         backtest engine, strategy file I/O, charts
   entities/scenario/         simulated paths (block bootstrap, GARCH-t)
+  entities/robustness/       benchmark, bootstrap intervals, sensitivity, walk-forward, regimes, report
   widgets/ai_chat/           chat UI, slash commands, rule-based interpreter
   agents/                    Gemini agent, tool-calling agent, screener tools
   analysis/indicators.py     indicator calculations
