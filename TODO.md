@@ -1,0 +1,42 @@
+# TODO — correctness audit and fixes
+
+Found by reviewing the code and re-running it on real data (Dec 2026). Items are fixed one at a time; each fix is its own commit.
+
+Legend: `[x]` done · `[ ]` open · **P0** wrong or misleading results · **P1** biased results · **P2** missing capability
+
+## 1. Remove fabricated / unsound outputs
+
+- [x] **P0** `src/agents/reporter.py` writes a "recommendation report" whose picks, expected returns and test results (e.g. "RSI14 p < 0.05") are hard-coded strings, not computed. Delete it.
+- [x] **P0** Remove the unused analogue (KNN) forecaster and Granger causality scripts (`src/model/`, `src/entities/scenario/simulator.py`) and the multi-agent "decision committee" that consumed them. Problems: features not scaled (MACD in KRW dominates the distance), neighbours are adjacent days (not independent), Granger p-value picked as the minimum over 10 lags with no multiple-testing correction.
+
+## 2. Data integrity
+
+- [ ] **P1** Indicator warm-up: indicators are computed on the sliced backtest window with `min_periods=1`, so MA120 is wrong for ~5 months after the start, MACD ~4 months, RSI ~1.5 months. Short scenarios (e.g. the 6-month "2020 crash") are affected for most of their length. Load a warm-up buffer before the start date and leave values empty until a window is full.
+- [ ] **P1** Data validation report per ticker: missing trading days, rows without metadata, a possibly intraday last row, non-positive prices, zero volume, Close/Change mismatch.
+- [ ] **P1** Adjusted-price consistency: the incremental loader appends newly downloaded adjusted prices to the old file, so a split or adjustment between downloads mixes two price bases. Re-download the full history instead of appending.
+- [ ] **P1** Dividends are not included (prices are split-adjusted only), and idle cash earns 0%. Add total-return data and a cash interest rate option.
+- [ ] **P1** Survivorship: the universe and the sector indices use today's constituents (e.g. a 2022 listing inside past sector returns). Build sector indices from stocks listed at each date; document the universe limitation.
+- [ ] **P2** Investor-flow history is only ~30 days (KIS API limit), so flow-based rules cannot be backtested. Add a long-history source.
+
+## 3. Scenarios and simulation
+
+- [ ] **P0** GARCH stress multiplier compounds into the next day's variance (`beta × m²` > 1 for m ≥ 1.5): every stress preset explodes to inf/NaN prices.
+- [ ] **P0** GARCH "normal" scenario simulates ~80% annual volatility vs ~35% realised (Samsung 2023–26): persistence fits at 1.000 and the path starts from the latest (high) conditional variance with no mean reversion.
+- [ ] **P0** Trend presets are mislabelled: "−10%/yr" gives a median of −11% but a mean of +41% because of the inflated volatility; "keep fitted μ" extrapolates the 3-year rally (+38%/yr log drift).
+- [ ] **P1** Normal innovations under-state tails (simulated excess kurtosis 1.5 vs 4.9 real); the ±30% daily price limit is not applied.
+- [ ] **P1** No seed: paths change on every page interaction. 1–10 paths are shown one by one instead of as a distribution with intervals.
+- [ ] **P1** Synthetic paths set Open = High = Low = Close and Volume = 0. Volume/high-low indicators (MFI, OBV, ATR, CCI, Stochastic) silently degenerate, investor-flow conditions silently never fire, and the warning text wrongly says they are "replaced by Close".
+- [ ] **P1** Add block bootstrap of real OHLCV returns as the default simulator (keeps tails, volume and short-range dependence).
+- [ ] **P1** Historical scenarios are hand-picked date ranges, mostly 6–12 months. "Last 1/2/3 years" is measured from today, not from the end of the data (data ending in March gives "last year" = 3 months). Classify regimes from the index (trend × volatility) instead.
+
+## 4. Evaluation
+
+- [ ] **P1** Everything is in-sample: strategies, examples and parameter sweeps are judged on the period they were designed on. Add walk-forward / train-test splits.
+- [ ] **P1** Compare against buy & hold at the same average exposure, not only full buy & hold.
+- [ ] **P2** Parameter-sensitivity view (how much results move when a threshold changes), using `run_parameter_sweep`.
+- [ ] **P2** Report intervals (bootstrap) for return, Sharpe and MDD instead of single numbers.
+
+## 5. Other
+
+- [ ] **P2** Pluggable LLM providers (Gemini, OpenAI, Claude, local/Ollama). `google.generativeai` has reached end of support.
+- [ ] **P2** README: chat usage guide with screenshots, repositioned around robustness testing.

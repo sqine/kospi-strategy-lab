@@ -4,7 +4,7 @@ KOSPI Strategy Lab is a Streamlit app for building rule-based trading strategies
 
 ![Example backtest](results/example_backtest/equity.png)
 
-> Personal research tool. Not investment advice.
+> Personal research tool. Not investment advice. Known correctness issues and their fixes are tracked in [TODO.md](TODO.md).
 
 ## Contents
 
@@ -309,7 +309,7 @@ src/
   pages/                     one folder per page (screener, analysis, comparison,
                              strategy_builder, strategy_comparison, macro, overview, settings)
   entities/strategy/         backtest engine, strategy file I/O, charts
-  entities/scenario/         GARCH path generator, analogue simulator
+  entities/scenario/         GARCH path generator
   widgets/ai_chat/           chat UI, slash commands, rule-based interpreter
   agents/                    Gemini agent, tool-calling agent, screener tools
   analysis/indicators.py     indicator calculations

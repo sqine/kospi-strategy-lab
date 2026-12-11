@@ -1,4 +1,3 @@
-import pandas as pd
 import google.generativeai as genai
 import os
 from dotenv import load_dotenv
@@ -78,69 +77,3 @@ class Agent:
             return response.text.strip()
         except Exception as e:
             return f"AI 응답 생성 중 오류가 발생했습니다: {str(e)}"
-
-class DecisionCommittee:
-    def __init__(self):
-        self.quant_agent = Agent("QuantAgent", "정량적 기술 지표 및 통계 분석")
-        self.macro_agent = Agent("MacroAgent", "거시 경제 및 외부 충격 분석")
-        self.fund_agent = Agent("FundAgent", "기업 재무 및 리스크 분석")
-
-    def reach_consensus(self, stock_info):
-        """
-        에이전트 간 토론 과정을 시뮬레이션하여 최종 합의안 도출
-        """
-        print(f"Starting debate for {stock_info['Symbol']}...")
-        
-        q_opinion = self.quant_agent.analyze(stock_info)
-        m_opinion = self.macro_agent.analyze(stock_info)
-        f_opinion = self.fund_agent.analyze(stock_info)
-        
-        # 합의 로직 (간단히 취합하여 점수화 또는 Gemini에게 합의문 작성 요청)
-        if not self.quant_agent.model:
-            return f"Final Consensus for {stock_info['Symbol']}: Neutral (Mock Mode)"
-
-        debate_prompt = f"""
-        당신은 투자 결정 위원회의 의장입니다. 
-        세 명의 전문가 에이전트의 의견을 바탕으로 최종 투자 결정을 내리고 보고서 요약을 작성하세요.
-        
-        [Quant 의견]: {q_opinion}
-        [Macro 의견]: {m_opinion}
-        [Fundamental 의견]: {f_opinion}
-        
-        최종 결정(Buy/Sell/Wait), 이유, 목표 수익률, 리스크 요인을 포함하세요.
-        """
-        response = self.quant_agent.model.generate_content(debate_prompt)
-        return response.text.strip()
-
-def process_top_recommendations():
-    # 시뮬레이션 결과 읽기
-    df_sim = pd.read_csv('data/simulation/expected_returns.csv')
-    df_macro = pd.read_parquet('data/features/macro_impact.parquet')
-    
-    # 기대 수익률 상위 5개 추출
-    top_5 = df_sim.sort_values(by='Expected_Return_Weekly', ascending=False).head(5)
-    
-    committee = DecisionCommittee()
-    final_reports = []
-    
-    for _, row in top_5.iterrows():
-        stock_info = {
-            'Symbol': row['Symbol'],
-            'Expected_Return': row['Expected_Return_Weekly'],
-            'Risk_Std': row['Risk_Std'],
-            'Macro_Impact': df_macro['Impact'].iloc[-1] if not df_macro.empty else 0.0
-        }
-        
-        report = committee.reach_consensus(stock_info)
-        final_reports.append({
-            'Symbol': row['Symbol'],
-            'Report': report
-        })
-        
-    return final_reports
-
-if __name__ == "__main__":
-    reports = process_top_recommendations()
-    for r in reports:
-        print(f"\n--- Report for {r['Symbol']} ---")
-        print(r['Report'])
