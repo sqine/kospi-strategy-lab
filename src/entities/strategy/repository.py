@@ -1,6 +1,5 @@
 """
 Strategy file I/O — load, save, list strategies and results.
-Extracted from src/ui/strategy_page.py.
 """
 
 import os

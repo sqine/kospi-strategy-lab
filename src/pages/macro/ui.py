@@ -1,6 +1,5 @@
 """
 Macro & Market Outlook page.
-Extracted from src/ui/dashboard.py: render_macro_page() + render_macro_sidebar().
 """
 
 import streamlit as st

@@ -13,7 +13,6 @@ Tool calling 지원:
 
 import time
 import streamlit as st
-import streamlit.components.v1 as components
 import src.agents.agent_manager as agent_manager
 from src.widgets.ai_chat import render_ai_message
 from src.widgets.ai_chat.content_blocks import ContentPage
@@ -533,12 +532,14 @@ def render_chat_page(
             '<div id="chat-bottom-spacer" style="min-height:0px;"></div>',
             unsafe_allow_html=True,
         )
-    components.html(
-        """<script>
+    # Runs in the page itself (st.html); the message count makes the markup change on
+    # every new message, so the script runs again.
+    st.html(
+        """<script data-msgs="%d">
         try {
-            var doc = window.parent.document;
+            var doc = window.document;
             var spacer = doc.getElementById('chat-bottom-spacer');
-            var vh = window.parent.innerHeight;
+            var vh = window.innerHeight;
             var inputH = 80;
 
             // 스페이서 높이: 뷰포트 크기만큼 확보
@@ -568,8 +569,9 @@ def render_chat_page(
                 }
             }
         } catch(e) {}
-        </script>""",
-        height=0,
+        </script>""" % msg_count,
+        unsafe_allow_javascript=True,
+        width="content",
     )
     if _slash_commands:
         page_only = [c for c in _slash_commands if c.action != "clear_chat"]
@@ -605,7 +607,7 @@ def render_chat_page(
         if is_processing:
             # 대기 중: 정지(취소) 버튼
             cancel_clicked = st.button(
-                "",
+                "중지",
                 key=f"chat_cancel_{page_key}",
                 use_container_width=True,
             )
@@ -623,7 +625,7 @@ def render_chat_page(
             send_clicked = False
         else:
             send_clicked = st.button(
-                "",
+                "전송",
                 key=f"chat_send_{page_key}",
                 disabled=has_pending,
                 use_container_width=True,

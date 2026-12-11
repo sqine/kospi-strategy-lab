@@ -1,6 +1,5 @@
 """
 Strategy Builder UI Page.
-Migrated from src/ui/strategy_page.py with updated imports to FSD structure.
 """
 
 import streamlit as st

@@ -1,6 +1,5 @@
 """
 Settings page.
-Extracted from src/ui/dashboard.py: render_settings_page() + helpers.
 """
 
 import streamlit as st

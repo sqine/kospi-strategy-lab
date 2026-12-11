@@ -1,6 +1,5 @@
 """
 Comparative Analysis page.
-Extracted from src/ui/dashboard.py: render_comparison_page() + render_comparison_sidebar().
 """
 
 import streamlit as st

@@ -1,6 +1,5 @@
 """
 Application entry point.
-Replaces src/ui/dashboard.py: session init, navigation, and page routing.
 """
 
 import sys

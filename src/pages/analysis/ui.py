@@ -1,6 +1,5 @@
 """
 Stock Analysis page.
-Extracted from src/ui/dashboard.py: render_analysis_page() + render_analysis_sidebar().
 """
 
 import streamlit as st

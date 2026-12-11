@@ -1,6 +1,5 @@
 """
 AI chat / progress widgets.
-Moved from src/ui/components.py.
 """
 
 import streamlit as st

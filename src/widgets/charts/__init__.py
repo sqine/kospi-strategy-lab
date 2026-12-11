@@ -1,6 +1,5 @@
 """
 Chart widget functions — Plotly chart builders for the dashboard.
-Moved from src/ui/components.py.
 """
 
 import plotly.graph_objects as gr

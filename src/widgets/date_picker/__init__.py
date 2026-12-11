@@ -1,6 +1,5 @@
 """
 Date range picker widget.
-Moved from src/ui/components.py.
 """
 
 import streamlit as st

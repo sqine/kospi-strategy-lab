@@ -1,6 +1,5 @@
 """
 Strategy Comparison UI Page.
-Migrated from src/ui/strategy_comparison.py with updated imports to FSD structure.
 """
 
 import streamlit as st
